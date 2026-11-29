@@ -1,0 +1,10 @@
+title = "llmhop"
+
+# Top-level options share one page, every nested attrset such as a backend gets its own.
+[options.pages]
+enabled = true
+depth = 2
+
+[[options.pages.matches]]
+name.regex = "^services\\.llmhop\\.[^.]+\\."
+depth = 3

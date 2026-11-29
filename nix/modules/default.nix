@@ -4,8 +4,8 @@ sectionType:
 { lib, ... }:
 {
   imports = [
-    (import ./core.nix sectionType)
+    (lib.modules.importApply ./core.nix sectionType)
     ./gateway
   ]
-  ++ map (import ./backends/engine.nix) (lib.attrValues (import ./engines.nix lib));
+  ++ map (lib.modules.importApply ./backends/engine.nix) (lib.attrValues (import ./engines.nix lib));
 }

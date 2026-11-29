@@ -1,46 +1,29 @@
-{ inputs, lib, ... }:
+{
+  self,
+  lib,
+  ...
+}:
 {
   perSystem =
     { pkgs, ... }:
     let
-      moduleOptions =
-        (lib.evalModules {
-          modules = [
-            (import ../modules inputs.quadlet-nix.lib.sectionType)
-            {
-              _module.args = {
-                inherit pkgs;
-                utils = { };
-              };
-              _module.check = false;
-            }
-          ];
-        }).options;
-      mkOptions =
-        options:
-        (pkgs.nixosOptionsDoc {
-          inherit options;
-          # hide /nix/store/* prefix
-          transformOptions = opt: opt // { declarations = [ ]; };
-        }).optionsCommonMark;
-      # Every backend is a nested attrset under `services.llmhop`; the top-level
-      # options next to them form the core page. Splitting on `isOption` keeps
-      # new backends documented without touching this file.
-      backends = lib.filterAttrs (_: v: !lib.isOption v) moduleOptions.services.llmhop;
-      pages = [
-        {
-          name = "core";
-          title = "Core";
-          value = mkOptions (lib.filterAttrs (_: lib.isOption) moduleOptions.services.llmhop);
-        }
-      ]
-      ++ lib.mapAttrsToList (name: options: {
-        inherit name;
-        title = name;
-        value = mkOptions options;
-      }) backends;
+      inherit (pkgs.nixos self.nixosModules.default) options;
+      # Links a declaration in the store copy of the flake to its file on GitHub.
+      toDeclaration = path: rec {
+        name = lib.removePrefix "${self}/" path;
+        url = "https://github.com/mirkolenz/llmhop/blob/${self.rev or "main"}/${name}";
+      };
+      optionsDoc = pkgs.nixosOptionsDoc {
+        options = options.services.llmhop;
+        transformOptions = opt: opt // { declarations = map toDeclaration opt.declarations; };
+      };
     in
     {
-      packages.docs = pkgs.callPackage ./book.nix { inherit pages; };
+      packages.docs = pkgs.runCommand "docs" { nativeBuildInputs = [ pkgs.ndg ]; } ''
+        ndg --config-file ${self}/docs/ndg.toml html \
+          --input-dir ${self}/docs \
+          --module-options ${optionsDoc.optionsJSON}/share/doc/nixos/options.json \
+          --output-dir $out
+      '';
     };
 }

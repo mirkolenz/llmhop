@@ -28,10 +28,11 @@ const (
 // request takes the first target in the rendezvous order of its key, the
 // same in every llmhop instance, and a keyless one the least busy server,
 // leaving the choice of a rank to the server. A server serves only once no
-// other one can if it is avoided, and a keyed request skips one beyond 1.25
-// times the average load plus one, as in consistent hashing with bounded
-// loads. A pinned request takes its first target regardless and never
-// moves, since no other server holds its state.
+// other one can if it is avoided, and a keyed request skips a target beyond
+// 1.25 times the average load of the targets plus one, as in consistent
+// hashing with bounded loads, so a slow rank spills over to its siblings. A
+// pinned request takes its first target regardless and never moves, since
+// no other server holds its state.
 func (m *model) pick(a *attempt) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -50,7 +51,7 @@ func (m *model) pick(a *attempt) bool {
 
 	candidates := m.servers
 	// The best candidate scores highest, the first one on a tie.
-	score := func(t *target) uint64 { return ^uint64(t.inflight) }
+	score := func(t *target) uint64 { return ^uint64(t.total) }
 	// The least busy server never exceeds the bound, which only keyed
 	// requests need.
 	bound := math.MaxInt
@@ -59,10 +60,12 @@ func (m *model) pick(a *attempt) bool {
 		candidates = m.targets
 		score = func(t *target) uint64 { return mix(a.key ^ t.id) }
 
-		// The bound is ceil(1.25 * average in-flight) + 1.
-		load, n := 0, 4*len(m.servers)
+		// The bound is ceil(1.25 * average in-flight) + 1. Ranks count keyed
+		// requests alone, while keyless ones fill the gaps, going to the
+		// server with the least total and there to the rank its engine picks.
+		load, n := 0, 4*len(m.targets)
 
-		for _, t := range m.servers {
+		for _, t := range m.targets {
 			load += t.inflight
 		}
 
@@ -104,10 +107,10 @@ func (m *model) pick(a *attempt) bool {
 	}
 
 	if a.target != nil {
-		a.target.inflight--
+		a.target.add(-1)
 	}
 
-	best.inflight++
+	best.add(1)
 	a.target = best
 
 	return true
@@ -119,7 +122,14 @@ func (m *model) done(a *attempt) {
 	defer m.mu.Unlock()
 
 	m.record(a.target.server, a.outcome, time.Now())
-	a.target.inflight--
+	a.target.add(-1)
+}
+
+// add adds d requests in flight to t and its server. The mu of its model
+// must be held.
+func (t *target) add(d int) {
+	t.inflight += d
+	t.total += d
 }
 
 // record notes the outcome of a request to s. A refused dial avoids s for

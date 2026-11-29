@@ -61,6 +61,7 @@ Each source sets exactly one of `header`, the name of a header, or `body`, the p
 `"affinity": []` disables affinity.
 
 `dataParallelSize`, at most 256, hashes keyed requests over the ranks of every URL and pins them through the `X-Data-Parallel-Rank` header of vLLM and SGLang, which llmhop never takes from a client, so affinity also works across the data-parallel ranks of one server, which balances keyless requests itself.
+The bound then applies per rank to the keyed requests on it, so a rank slowed by another workload or holding long conversations spills over to the next rank in a key's order.
 A request whose body can be resent, one that llmhop buffered or one without a body, moves on to the next server in its order when a server refuses the connection, resets it before responding, or answers `502`, `503` or `504`, trying each server once, while a response that reached the client is never retried.
 A server is avoided for `failoverSeconds`, by default 5, once it refuses a connection or fails three requests in a row with a `502`, `503`, `504`, a reset or a response timeout, while a `429` or another `5xx`, which may concern the request alone, never counts and any other response resets the count.
 llmhop probes the `healthPath` of a model on each of its servers every second in the background, each on its own, avoiding a server from a failed probe until one passes, which also ends an avoidance after failed requests.

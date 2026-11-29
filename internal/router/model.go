@@ -23,7 +23,8 @@ const rankHeader = "X-Data-Parallel-Rank"
 
 // model is a configured model with the servers serving it. Their in-flight
 // counts and health only exist to spread the requests of this process, so
-// every instance of llmhop decides alone, while a reload keeps them.
+// every instance of llmhop decides alone, while a reload keeps them, except
+// the counts of its targets, which start afresh.
 type model struct {
 	name    string
 	headers http.Header
@@ -55,7 +56,8 @@ type model struct {
 // server is the state of one URL of a model, which its pool keeps across
 // reloads that keep its health path.
 type server struct {
-	inflight int
+	// total counts the requests in flight over all its targets.
+	total int
 	// failures counts the requests it failed in a row.
 	failures int
 	// avoidUntil is when a server avoided after failed requests serves
@@ -74,8 +76,11 @@ func (s *server) avoided(now time.Time) bool {
 // target is a server or one of its data-parallel ranks.
 type target struct {
 	*server
-	up   *upstream.Upstream
-	rank string
+	// inflight counts the requests in flight on it alone, which tells apart
+	// the ranks of a server.
+	inflight int
+	up       *upstream.Upstream
+	rank     string
 	// id seeds the rendezvous hash, the same in every llmhop instance.
 	id uint64
 	// scraped is the latest engine series of a server, which requests of

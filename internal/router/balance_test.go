@@ -121,34 +121,39 @@ func TestOversizedUploadKeepsServer(t *testing.T) {
 	}
 }
 
-// A keyed request spills from its server beyond the bound of its load.
+// A keyed request spills from its server, or rank of one, beyond the bound
+// of its load.
 func TestBoundedLoads(t *testing.T) {
-	cfg := config.Model{URLs: []string{"http://a", "http://b"}}
-	m, err := newModel("m", cfg, nil, (&Limits{}).pool("m", cfg), false)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	pick := func() *target {
-		a := &attempt{affinity: affinity{key: hashOf("c"), keyed: true}}
-		m.pick(a)
-
-		return a.target
-	}
-	first := pick()
-
-	// With six in flight on one server and none on the other, the bound
-	// is ceil(1.25 * 3) + 1 = 5.
-	for i := range 6 {
-		if got := pick(); (got == first) != (i < 5) {
-			t.Fatalf("request %d went to %s", i+2, got.up.Label)
+	for _, cfg := range []config.Model{
+		{URLs: []string{"http://a", "http://b"}},
+		{URLs: []string{"http://a"}, DataParallelSize: 2},
+	} {
+		m, err := newModel("m", cfg, nil, (&Limits{}).pool("m", cfg), false)
+		if err != nil {
+			t.Fatal(err)
 		}
-	}
 
-	// A pinned request stays beyond the bound.
-	a := &attempt{affinity: affinity{key: hashOf("c"), keyed: true, pinned: true}}
-	if m.pick(a); a.target != first {
-		t.Fatalf("pinned request went to %s", a.target.up.Label)
+		pick := func() *target {
+			a := &attempt{affinity: affinity{key: hashOf("c"), keyed: true}}
+			m.pick(a)
+
+			return a.target
+		}
+		first := pick()
+
+		// With six in flight on one target and none on the other, the bound
+		// is ceil(1.25 * 3) + 1 = 5.
+		for i := range 6 {
+			if got := pick(); (got == first) != (i < 5) {
+				t.Fatalf("request %d of %v went to %s rank %q", i+2, cfg.URLs, got.up.Label, got.rank)
+			}
+		}
+
+		// A pinned request stays beyond the bound.
+		a := &attempt{affinity: affinity{key: hashOf("c"), keyed: true, pinned: true}}
+		if m.pick(a); a.target != first {
+			t.Fatalf("pinned request of %v went to %s rank %q", cfg.URLs, a.target.up.Label, a.target.rank)
+		}
 	}
 }
 

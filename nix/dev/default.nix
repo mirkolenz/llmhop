@@ -18,6 +18,8 @@
       mkSystemManager =
         llmhop:
         inputs.system-manager.lib.makeSystemConfig {
+          # Test nixos-unstable even when system-manager's release list lags behind.
+          allowUnsupportedNixpkgs = true;
           modules = lib.singleton {
             imports = [ self.systemManagerModules.default ];
             nixpkgs.hostPlatform = system;

@@ -1,5 +1,11 @@
 # Changelog
 
+## [4.3.4](https://github.com/mirkolenz/llmhop/compare/v4.3.3...v4.3.4) (2026-11-30)
+
+### Bug Fixes
+
+* **router:** bound keyed loads per data-parallel rank ([26c4e73](https://github.com/mirkolenz/llmhop/commit/26c4e733a08d78d564add95b710488928a56cd5a))
+
 ## [4.3.3](https://github.com/mirkolenz/llmhop/compare/v4.3.2...v4.3.3) (2026-11-27)
 
 ### Bug Fixes

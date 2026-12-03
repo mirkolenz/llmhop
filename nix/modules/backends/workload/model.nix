@@ -62,7 +62,7 @@ in
             '';
           };
           native.devices = mkOption {
-            type = with types; nullOr (listOf str);
+            type = with types; listOf str;
             default = cfg.native.devices;
             defaultText = lib.literalExpression "config.services.llmhop.${engine.name}.native.devices";
             example = [

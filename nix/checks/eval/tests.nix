@@ -511,13 +511,22 @@
     });
   };
 
-  testNvidiaDevices = {
-    expr = nvidia.systemd.services.vllm-test.serviceConfig.DeviceAllow;
-    expected = [
-      "char-nvidia"
-      "char-nvidiactl"
-      "char-nvidia-uvm"
-    ];
+  testDevices = {
+    expr = lib.mapAttrs (_: service: service.serviceConfig.DeviceAllow) {
+      nvidia = nvidia.systemd.services.vllm-test;
+      other = native.systemd.services.vllm-marked;
+    };
+    expected = {
+      nvidia = [
+        "char-nvidia"
+        "char-nvidiactl"
+        "char-nvidia-uvm"
+      ];
+      other = [
+        "char-drm"
+        "char-kfd"
+      ];
+    };
   };
 
   # Every consumer reads the records, whose capabilities say what a

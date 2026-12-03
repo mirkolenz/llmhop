@@ -156,7 +156,7 @@ in
         '';
       };
       native.devices = mkOption {
-        type = with types; nullOr (listOf str);
+        type = with types; listOf str;
         default =
           if config.hardware.nvidia.enabled or false then
             [
@@ -165,20 +165,23 @@ in
               "char-nvidia-uvm"
             ]
           else
-            null;
+            [
+              "char-drm"
+              "char-kfd"
+            ];
         defaultText = lib.literalExpression ''
-          if config.hardware.nvidia.enabled then [ "char-nvidia" "char-nvidiactl" "char-nvidia-uvm" ] else null
+          if config.hardware.nvidia.enabled then [ "char-nvidia" "char-nvidiactl" "char-nvidia-uvm" ] else [ "char-drm" "char-kfd" ]
         '';
-        example = [
-          "/dev/kfd"
-          "char-drm"
-        ];
+        example = [ "char-*" ];
         description = ''
           Devices every model service may access as systemd `DeviceAllow=`
-          entries under `DevicePolicy=closed`, while `null` allows all.
+          entries under `DevicePolicy=closed`, by default those of CUDA, or
+          else the render nodes and ROCm's `/dev/kfd`. `[ "char-*" ]` allows
+          every character device.
           Prefer device groups of `/proc/devices` such as `char-nvidia` over
           nodes such as `/dev/nvidia0`, whose minor numbers follow probe order
-          and may change between boots.
+          and may change between boots. A group must exist when the service
+          starts.
           A model's `environment`, e.g. `CUDA_VISIBLE_DEVICES` with GPU UUIDs
           or indices in PCI bus order, then picks its GPUs.
           Per-model `native.devices` replaces it. ${nativeOnly}

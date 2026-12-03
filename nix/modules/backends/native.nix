@@ -69,8 +69,6 @@ let
             TasksMax = 4096;
             StateDirectory = "${name}/${workload.key}";
             WorkingDirectory = "/var/lib/${name}/${workload.key}";
-          }
-          // lib.optionalAttrs (workload.gpu.nativeDevices != null) {
             DevicePolicy = "closed";
             DeviceAllow = workload.gpu.nativeDevices;
           };

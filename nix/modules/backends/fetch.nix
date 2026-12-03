@@ -92,7 +92,6 @@ let
             TimeoutStartSec = "infinity";
             InaccessiblePaths = util.optionalPaths engine.implicitConfig.paths;
             ReadWritePaths = [ cache ];
-            UMask = "0077";
             EnvironmentFile = util.environmentFiles [ cfg.fetch ];
             ExecStart = pkgs.writeShellScript (fetchUnit workload) (fetchScript workload);
           };
@@ -146,7 +145,7 @@ lib.mkIf (fetching != [ ]) {
         "${name}-update" = {
           description = "Fetch the models of ${name}";
           startAt = lib.optional (cfg.fetch.schedule != null) cfg.fetch.schedule;
-          serviceConfig = {
+          serviceConfig = util.systemctlSandbox // {
             Type = "oneshot";
             ExecStart = map (fetcher: "-${systemctl} restart ${fetcher}") fetchers;
           };

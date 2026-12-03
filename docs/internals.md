@@ -22,6 +22,14 @@ Non-string values go through JSON, which keeps `0.6` from becoming `0.600000`.
 
 Native units share a `systemd-exec(5)` baseline, while containers rely on Podman's isolation.
 The baseline denies binding IP sockets with `SocketBindDeny = "any"`, which a worker with a `port` lifts for that port.
+Only the servers keep the `@resources` system calls, with which their runtimes pin threads and memory.
+The gateway reaches only its upstreams, since systemd passes it its listeners, whose sockets the IP address filter spares.
+With every upstream a workload on a unix socket, it gets its own network namespace and only `AF_UNIX`, and with every upstream a workload, only loopback.
+`<backend>-update` runs `systemctl` as root, which reaches systemd through its private socket without any capability, so it gets the baseline and its own network namespace.
+
+No unit gets a `RootDirectory=` such as the `confinement` of nixpkgs.
+The refresh units and `<backend>-update` run `systemctl`, which refuses to work in a chroot, even in the `+` commands that escape the rest of the sandbox.
+The other units would need DNS, CA certificates, compilers, the graphics drivers or the config the gateway reloads in place within their chroot.
 
 ### GPU relaxations
 
@@ -128,8 +136,8 @@ A container has no fetcher, so its server downloads its repositories while start
 ## Offline servers
 
 Native servers get `HF_HUB_OFFLINE` and `LLAMA_ARG_OFFLINE` only with `fetch.enable`, since otherwise they download their repositories themselves, and vLLM always gets `VLLM_HOST_IP`, since it would otherwise derive its address from a route to a public host.
-A socket server gets its own network namespace, keeping `lo` for NCCL.
-A native server on a loopback port is limited to `127.0.0.1` and `::1` by the cgroup IP filter, not all of `127.0.0.0/8`, which holds the systemd-resolved stub, and cannot see `/run/nscd` and `/run/systemd/resolve`.
+A native offline server is limited to `127.0.0.1` and `::1` by the cgroup IP filter, not all of `127.0.0.0/8`, which holds the systemd-resolved stub, and cannot see `/run/nscd` and `/run/systemd/resolve`.
+A socket server also gets its own network namespace, keeping `lo` for NCCL.
 The filter applies to both directions, so it cannot isolate a server that accepts clients beyond loopback, and a container's published port needs a network.
 The function `isolable` of `backends/workload` captures this, deriving the default of `offline` and the one assertion rejecting `offline = true` where it would not hold, so no container silently runs an `offline` server with network access.
 
@@ -175,4 +183,3 @@ The container rootfs stays writable, since ML runtimes scatter caches across `HO
 Every container runs in a user namespace of its own from the `containers` range, so a breakout lands on an unprivileged host ID that no other container shares.
 Podman may allocate another range whenever Quadlet recreates the container, so every volume and the credentials are mounted with `idmap`, which maps their files onto whatever range the container gets, rather than chowning a whole model cache on every start.
 The credentials belong to host root, so idmap is what lets a namespaced root read them at all.
-

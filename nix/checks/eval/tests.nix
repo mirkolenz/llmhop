@@ -438,7 +438,7 @@
       lib.mapAttrs
         (_: worker: {
           online = lib.elem "network-online.target" worker.wants;
-          isolated = worker.serviceConfig ? PrivateNetwork || worker.serviceConfig ? IPAddressDeny;
+          isolated = worker.serviceConfig ? IPAddressDeny;
         })
         {
           loopback = nativeWorker;

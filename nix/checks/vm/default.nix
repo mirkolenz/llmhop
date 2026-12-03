@@ -275,7 +275,11 @@ testers.nixosTest {
       # Starting the refresh waits for the one the fetch pulled in.
       with subtest("a successful fetch leaves an explicitly stopped worker stopped"):
           machine.succeed(f"systemctl stop {worker}")
+          # The update tolerates a failed restart, so only a new invocation
+          # shows that its sandbox still reaches systemd.
+          fetch = machine.get_unit_property(f"{worker}-fetch", "InvocationID")
           machine.succeed(f"systemctl start llama-cpp-update; systemctl start {worker}-refresh")
+          assert machine.get_unit_property(f"{worker}-fetch", "InvocationID") != fetch
           assert machine.get_unit_property(worker, "ActiveState") == "inactive"
 
       with subtest("restarting llmhop-image restarts the running gateway"):

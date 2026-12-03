@@ -72,11 +72,12 @@ let
             DevicePolicy = "closed";
             DeviceAllow = workload.gpu.nativeDevices;
           };
-      # Offline, a socket's own network namespace, or else loopback only, which
-      # `isolable` guarantees the port is bound to. Not `localhost`, whose
-      # `127.0.0.0/8` includes the resolver stub of systemd-resolved.
+      # Offline, loopback only, which `isolable` guarantees the port is bound
+      # to, and for a socket also its own network namespace, whose loopback
+      # only NCCL uses.
       network =
-        if workload.socket != null then
+        offline util.loopbackOnly
+        // lib.optionalAttrs (workload.socket != null) (
           {
             UMask = socketUMask;
             # The directory search only, since clients know the name.
@@ -84,14 +85,7 @@ let
             RuntimeDirectoryMode = "0710";
           }
           // offline { PrivateNetwork = true; }
-        else
-          {
-            UMask = "0077";
-          }
-          // offline {
-            IPAddressDeny = "any";
-            IPAddressAllow = util.loopbackAddresses;
-          };
+        );
     in
     {
       ${unit} = {
@@ -132,6 +126,8 @@ let
           # Its group owns the worker socket, which every client joins.
           // util.accountServiceConfig cfg
           // {
+            # Their runtimes pin threads and memory and raise their limits.
+            SystemCallFilter = lib.remove "~@resources" util.hardenedServiceConfig.SystemCallFilter;
             ReadWritePaths = [ cache ];
             ReadOnlyPaths = hubDirectories workload;
             EnvironmentFile = util.environmentFiles [

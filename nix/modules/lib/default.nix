@@ -17,6 +17,12 @@ rec {
 
   isLoopback = host: lib.elem host loopbackAddresses;
 
+  # The network of a unit reaching only `loopbackAddresses`.
+  loopbackOnly = {
+    IPAddressDeny = "any";
+    IPAddressAllow = loopbackAddresses;
+  };
+
   # Assertion that the listener of `owner`, with its `host` and `openFirewall`,
   # opens no port that it serves on loopback only.
   firewallAssertion = owner: listener: {

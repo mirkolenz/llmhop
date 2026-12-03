@@ -123,22 +123,36 @@ rec {
     SystemCallFilter = [
       "@system-service"
       "~@privileged"
+      "~@resources"
     ];
     SystemCallErrorNumber = "EPERM";
     ProtectProc = "invisible";
     ProtectHostname = true;
+    ProtectClock = true;
     ProcSubset = "pid";
+    UMask = "0077";
+    SocketBindDeny = "any";
   };
 
-  # The hardened baseline of a native unit running as the account of `cfg`
-  # and binding no IP socket.
+  # The network of a unit reaching only unix sockets. `IPAddressDeny=` is
+  # redundant beside `PrivateNetwork=`, but `systemd-analyze` scores it.
+  unixOnly = {
+    PrivateNetwork = true;
+    IPAddressDeny = "any";
+    RestrictAddressFamilies = [ "AF_UNIX" ];
+  };
+
+  # The sandbox of a unit running `systemctl` as root, which needs no
+  # capability to reach systemd over its private socket, and nothing else.
+  systemctlSandbox = hardenedServiceConfig // unixOnly;
+
+  # The hardened baseline of a native unit running as the account of `cfg`.
   accountServiceConfig =
     cfg:
     hardenedServiceConfig
     // {
       User = cfg.user;
       Group = cfg.group;
-      SocketBindDeny = "any";
     };
 
   # The sandbox of a unit running as the account of `owner` that writes only
@@ -147,9 +161,9 @@ rec {
   hubSandbox =
     owner: directory:
     accountServiceConfig owner
+    // unixOnly
     // {
-      PrivateNetwork = true;
-      SystemCallFilter = hardenedServiceConfig.SystemCallFilter ++ [ "~@network-io" ];
+      RestrictAddressFamilies = "none";
       ReadWritePaths = [ directory ];
     };
 }

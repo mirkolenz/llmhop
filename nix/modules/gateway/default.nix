@@ -76,7 +76,15 @@ let
       (lib.head ws).streamUsage
     else
       "final";
-  baseServiceConfig = util.accountServiceConfig cfg;
+  # The network of the native gateway, which systemd passes its listeners,
+  # so it reaches only its upstreams while all are workloads.
+  network =
+    let
+      upstreams = lib.concatMap (model: model.urls) (lib.attrValues cfg.settings.models);
+    in
+    lib.optionalAttrs (lib.subtractLists (map util.probeUrl workloads) upstreams == [ ]) (
+      if lib.all (w: w.socket != null) workloads then util.unixOnly else util.loopbackOnly
+    );
   # The image of the binary that validated `file`, unless `container.image`
   # replaces it.
   archive = pkgs.callPackage ../../docker.nix {
@@ -171,10 +179,10 @@ in
       };
     })
 
-    # Tighter than the worker baseline: `@resources` syscalls are blocked
-    # (no setrlimit/setpriority). `AF_UNIX` stays in the inherited baseline
-    # for the sd_notify datagram and the worker sockets. Named, not
-    # `DynamicUser`, so it joins the groups owning the worker sockets.
+    # `network` limits it to its upstreams, while `AF_UNIX` stays for the
+    # sd_notify datagram and the worker sockets.
+    # Named, not `DynamicUser`, so it joins the groups owning the worker
+    # sockets.
     # Never give it a `RuntimeDirectory=` of `socketDirectory`: stopping
     # llmhop would delete every socket. Its `Type=notify-reload` pairs with
     # the binary's sd_notify calls: the unit reaches `active` only once
@@ -202,14 +210,14 @@ in
               PartOf = sockets;
             };
             serviceConfig =
-              baseServiceConfig
+              util.accountServiceConfig cfg
               // util.credentialServiceConfig cfg.credentials
               // restart
+              // network
               // {
                 Type = "notify-reload";
                 RefreshOnReload = "credentials";
                 Sockets = sockets;
-                SystemCallFilter = baseServiceConfig.SystemCallFilter ++ [ "~@resources" ];
                 EnvironmentFile = util.environmentFiles [ cfg ];
                 ExecStart = utils.escapeSystemdExecArgs [
                   (lib.getExe cfg.package)
@@ -217,7 +225,6 @@ in
                   "--config"
                   configFile
                 ];
-                UMask = "0077";
               };
           };
         }

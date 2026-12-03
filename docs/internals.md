@@ -27,6 +27,7 @@ The gateway reaches only its upstreams, since systemd passes it its listeners, w
 With every upstream a workload on a unix socket, it gets its own network namespace and only `AF_UNIX`, and with every upstream a workload, only loopback.
 `<backend>-update` runs `systemctl` as root, which reaches systemd through its private socket without any capability, so it gets the baseline and its own network namespace.
 
+`checks.security` writes the `systemd-analyze security` report of every unit of the VM test's nodes to its output, and the VM test fails once a native unit exceeds the exposure of a fetcher, which needs the network.
 No unit gets a `RootDirectory=` such as the `confinement` of nixpkgs.
 The refresh units and `<backend>-update` run `systemctl`, which refuses to work in a chroot, even in the `+` commands that escape the rest of the sandbox.
 The other units would need DNS, CA certificates, compilers, the graphics drivers or the config the gateway reloads in place within their chroot.

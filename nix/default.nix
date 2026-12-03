@@ -67,6 +67,7 @@ in
       // lib.optionalAttrs isLinux {
         inherit (config.packages) docker;
         vm = pkgs.callPackage ./checks/vm { inherit self; };
+        security = pkgs.callPackage ./checks/security.nix { inherit (config.checks) vm; };
         bundle = pkgs.callPackage ./checks/bundle.nix {
           inherit (config.legacyPackages) mkQuadletBundle;
           inherit (config.packages) vllm-bundle;

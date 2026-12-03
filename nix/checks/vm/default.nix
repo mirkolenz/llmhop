@@ -33,7 +33,7 @@ let
   credential =
     token: extra: secretFile (lib.toJSON ({ keyHash = lib.hashString "sha256" token; } // extra));
 in
-testers.nixosTest {
+testers.runNixOSTest {
   name = "llmhop";
 
   nodes.machine = {
@@ -134,6 +134,11 @@ testers.nixosTest {
     { nodes, ... }:
     let
       worker = nodes.containers.virtualisation.quadlet.containers.llama-cpp-fake-model;
+      # Only the native node, since `systemd-analyze` cannot see the
+      # isolation of Podman.
+      nativeUnits = map (unit: "${unit}.service") (
+        lib.attrNames nodes.machine.services.llmhop.claims.unit
+      );
     in
     ''
       import json
@@ -304,5 +309,10 @@ testers.nixosTest {
       with subtest("a model that dies while loading fails its unit at once"):
           machine.fail("timeout 60 systemctl start llama-cpp-dying")
           machine.succeed("journalctl -u llama-cpp-dying | grep -q 'exited before it answered'")
+
+      # On systemd's scale of 0 to 100, so 1.1, that of a fetcher, which
+      # needs the network.
+      with subtest("no native unit exceeds the exposure of a fetcher"):
+          machine.succeed("systemd-analyze security --no-pager --threshold=11 ${lib.escapeShellArgs nativeUnits} >&2")
     '';
 }

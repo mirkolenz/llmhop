@@ -1,5 +1,16 @@
 # Changelog
 
+## [4.4.0](https://github.com/mirkolenz/llmhop/compare/v4.3.4...v4.4.0) (2026-12-07)
+
+### Features
+
+* **nixos:** pin models to gpus and order startup per gpu ([3c03da1](https://github.com/mirkolenz/llmhop/commit/3c03da1895b5bf6f90549157edaecb5126ba220b))
+
+### Bug Fixes
+
+* **nixos:** confine every native gpu server to its device groups ([e298a5d](https://github.com/mirkolenz/llmhop/commit/e298a5d912f416b47d11568d8618e94c0ccd4ba3))
+* **nixos:** tighten sandbox of every native unit ([23126ed](https://github.com/mirkolenz/llmhop/commit/23126edb1b3d529aa956de8d85aa8943ccc31c50))
+
 ## [4.3.4](https://github.com/mirkolenz/llmhop/compare/v4.3.3...v4.3.4) (2026-11-30)
 
 ### Bug Fixes

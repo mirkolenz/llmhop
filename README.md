@@ -424,18 +424,26 @@ Unit names, caches, state directories, sockets and Podman volumes derive from a 
 Replicas restart without downtime, since the gateway avoids the one restarting, scale out llama.cpp, which has no data-parallel ranks, over several GPUs, and may mix engines:
 
 ```nix
-services.llmhop.llama-cpp.models = lib.genAttrs [ "gpu0" "gpu1" ] (gpu: {
-  name = "qwen3-8b";
-  model = "unsloth/Qwen3-8B-GGUF:UD-Q4_K_XL";
-  environment.CUDA_VISIBLE_DEVICES = lib.removePrefix "gpu" gpu;
-});
+services.llmhop = {
+  gpus = {
+    gpu0 = { vendor = "nvidia"; id = "GPU-8932f937-d72c-4106-c12f-20bd9faed9f6"; };
+    gpu1 = { vendor = "nvidia"; id = "GPU-1d5a4c0e-3b2f-4e8a-9c71-6f0b2d8e4a13"; };
+  };
+  llama-cpp.models = lib.genAttrs [ "gpu0" "gpu1" ] (gpu: {
+    name = "qwen3-8b";
+    model = "unsloth/Qwen3-8B-GGUF:UD-Q4_K_XL";
+    gpus = [ gpu ];
+  });
+};
 ```
 
 Replicas must agree on what the gateway routes, their adapters, `dataParallelSize`, `metricsPath` and whether they are listed, which an assertion checks.
 
 Each workload runs as the unit `<engine>-<key>`, named by its attribute rather than its `name`.
 Native workers are hardened services running as the backend's `user`, which defaults to the engine name, while containers run rootful in user namespaces, see [containers](#containers-and-user-namespaces).
-A worker stays `activating` until it answers its health endpoint, and `startupOrdering`, enabled by default for every backend, starts models one at a time by `name`, so two never profile or size their GPU memory at once.
+A worker stays `activating` until it answers its health endpoint, and models sharing a GPU start one at a time by `name`, so two never profile or size its memory at once.
+`services.llmhop.gpus` names the GPUs of the host, by UUID for NVIDIA and AMD and by index in PCI bus order for Intel, and a model's `gpus` pins it to some of them, which its server alone sees through `CUDA_VISIBLE_DEVICES`, `ROCR_VISIBLE_DEVICES` or `ZE_AFFINITY_MASK`.
+Models on other GPUs start in parallel, while a model without `gpus` sees every GPU and waits for every model before it.
 On a stop, such as the restart after a fetch, a server drains its in-flight requests for the backend's `shutdownTimeoutSeconds`, 10 by default, before it is killed: vLLM through `--shutdown-timeout`, SGLang and llama.cpp on SIGTERM.
 
 Ordering does not split a GPU between models, since every engine sizes itself from the memory free when it starts.

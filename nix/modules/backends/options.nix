@@ -141,20 +141,6 @@ in
           responses, at the cost of slower restarts.
         '';
       };
-      startupOrdering = mkOption {
-        type = types.bool;
-        default = true;
-        description = ''
-          Whether to start the servers one at a time by ascending `name`,
-          so two workers profiling memory on the same GPU do not race into an
-          OOM. It does not split a GPU between them, which needs explicit
-          budgets, see the README. Each server wants the one before it, so
-          starting one also starts the stopped ones before it. Disable only when each model
-          pins itself to a dedicated device, natively via its own
-          `environment`, e.g. `CUDA_VISIBLE_DEVICES` with GPU UUIDs or indices
-          in PCI bus order, or in a container via its own `container.devices`.
-        '';
-      };
       native.devices = mkOption {
         type = with types; listOf str;
         default =
@@ -182,8 +168,7 @@ in
           nodes such as `/dev/nvidia0`, whose minor numbers follow probe order
           and may change between boots. A group must exist when the service
           starts.
-          A model's `environment`, e.g. `CUDA_VISIBLE_DEVICES` with GPU UUIDs
-          or indices in PCI bus order, then picks its GPUs.
+          A model's `gpus` then select its GPUs.
           Per-model `native.devices` replaces it. ${nativeOnly}
         '';
       };
@@ -204,7 +189,8 @@ in
           description = ''
             Devices exposed to every model container as Quadlet `AddDevice=`
             lines, CDI references such as `nvidia.com/gpu=all` or host device
-            paths. Per-model `container.devices` replaces it. ${containerOnly}
+            paths. Keep every GPU, which a model's `gpus` select from.
+            Per-model `container.devices` replaces it. ${containerOnly}
           '';
         };
       };

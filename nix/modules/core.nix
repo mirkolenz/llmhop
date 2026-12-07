@@ -10,6 +10,7 @@ sectionType:
 }:
 let
   inherit (lib) mkOption types;
+  util = import ./lib lib;
   cfg = config.services.llmhop;
 
   # Assertion that only one owner claims the resource `key` of `kind`.
@@ -81,6 +82,40 @@ in
       '';
     };
 
+    gpus = mkOption {
+      type = types.attrsOf (
+        types.submodule {
+          options = {
+            vendor = mkOption {
+              type = types.enum (lib.attrNames util.visibleDevicesVariables);
+              description = "Vendor of the GPU, whose runtime selects it.";
+            };
+            id = mkOption {
+              type = types.str;
+              example = "GPU-8932f937-d72c-4106-c12f-20bd9faed9f6";
+              description = ''
+                Identifier of the GPU: for NVIDIA its UUID from
+                `nvidia-smi -L`, for AMD its UUID from `rocminfo`, for Intel
+                its index in PCI bus order.
+              '';
+            };
+          };
+        }
+      );
+      default = { };
+      example = {
+        a100 = {
+          vendor = "nvidia";
+          id = "GPU-8932f937-d72c-4106-c12f-20bd9faed9f6";
+        };
+      };
+      description = ''
+        The GPUs of the host by name, which the `gpus` of a model pin it to.
+        Servers sharing a GPU start one at a time, by ascending `name`, so
+        two never profile its memory at once.
+      '';
+    };
+
     container = {
       userNS = mkOption {
         type = with types; nullOr str;
@@ -118,8 +153,8 @@ in
         "services.llmhop.vllm.models.qwen3-8b"
       ];
       description = ''
-        Resources that only one owner may hold, by kind (`port` or
-        `unit`) and key, each listing the option paths of its owners. An
+        Resources that only one owner may hold, by kind (`port`, `unit` or
+        `gpu`) and key, each listing the option paths of its owners. An
         assertion rejects every key with more than one owner.
       '';
     };
@@ -128,6 +163,12 @@ in
   config = {
     assertions = lib.concatLists (
       lib.mapAttrsToList (kind: lib.mapAttrsToList (claimAssertion kind)) cfg.claims
+    );
+    # Two names of one GPU would escape its startup ordering.
+    services.llmhop.claims.gpu = lib.mkMerge (
+      lib.mapAttrsToList (name: gpu: {
+        "${gpu.vendor}:${gpu.id}" = [ "services.llmhop.gpus.${name}" ];
+      }) cfg.gpus
     );
     # Only containers can be bundled, so a native system would bundle none,
     # and installing that would retire the units of the previous bundle.

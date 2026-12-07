@@ -13,6 +13,17 @@
 let
   # Failing assertions containing `needle` of `system`, expected `count` times.
   assertionCases = {
+    # Two names of one GPU would escape its ordering.
+    duplicateGpu = {
+      needle = "gpu `nvidia:GPU-0`";
+      count = 1;
+      system = mkSystem {
+        gpus = lib.genAttrs [ "a" "b" ] (_: {
+          vendor = "nvidia";
+          id = "GPU-0";
+        });
+      };
+    };
     inlineWatermarkKey = {
       needle = "watermark key inline";
       count = 1;

@@ -233,6 +233,44 @@ rec {
     };
   };
 
+  # Models pinned to GPUs of two vendors across two backends, with local
+  # paths so that no fetcher joins their ordering. `a` and `b` start in
+  # parallel, `c` on every GPU after both, and `d` on `g0` after `a` and `c`.
+  pinned = mkSystem {
+    gpus = {
+      g0 = {
+        vendor = "nvidia";
+        id = "GPU-0";
+      };
+      g1 = {
+        vendor = "amd";
+        id = "GPU-1";
+      };
+    };
+    vllm = nativeVllm // {
+      models = {
+        a = {
+          model = "/models/a";
+          gpus = [ "g0" ];
+        };
+        d = {
+          model = "/models/d";
+          gpus = [ "g0" ];
+        };
+      };
+    };
+    llama-cpp = {
+      enable = true;
+      models = {
+        b = {
+          model = "/models/b.gguf";
+          gpus = [ "g1" ];
+        };
+        c.model = "/models/c.gguf";
+      };
+    };
+  };
+
   # A native model accepting clients beyond loopback.
   mkExposed =
     overrides:

@@ -61,6 +61,18 @@ in
               ${settingsRendering engine}
             '';
           };
+          gpus = mkOption {
+            type = with types; nullOr (nonEmptyListOf (enum (lib.attrNames llmhop.gpus)));
+            default = null;
+            example = [ "a100" ];
+            description = ''
+              Names of the `services.llmhop.gpus` this model runs on, which
+              its server alone sees, through the variable of their vendor's
+              runtime. It starts after the servers before it by `name` on
+              the same GPUs, and in parallel to the others. `null` runs it on
+              every GPU, starting after all servers before it.
+            '';
+          };
           native.devices = mkOption {
             type = with types; listOf str;
             default = cfg.native.devices;
@@ -77,7 +89,7 @@ in
               default = cfg.container.devices;
               defaultText = lib.literalExpression "config.services.llmhop.${engine.name}.container.devices";
               example = [ "nvidia.com/gpu=GPU-8932f937-d72c-4106-c12f-20bd9faed9f6" ];
-              description = ''Devices exposed to this model's container, replacing the backend's `container.devices`. Prefer the UUID names of `hardware.nvidia-container-toolkit.device-name-strategy = "uuid"` over indices, which may change between boots. ${util.runtimeOnly "container"}'';
+              description = "Devices exposed to this model's container, replacing the backend's `container.devices`, among them those of its `gpus`. ${util.runtimeOnly "container"}";
             };
             shmSize = mkOption {
               type = types.str;

@@ -9,7 +9,7 @@ The global `services.llmhop.runtime` runs every backend and the gateway either `
 `backends/engine.nix` instantiates one backend per entry of `engines.nix`, whose fields hold everything an engine does differently, from its CLI dialect to how it renders LoRA adapters and watermarks.
 `backends/workload` holds the submodules of models and detectors and derives one record per enabled workload, its settings, command, credentials, repositories, aliases and assertions among them.
 The records are plain attribute sets, whose fields `workload/records.nix` lists, and the default of the internal, read-only `services.llmhop.<engine>.workloads`, so they are evaluated once.
-Capabilities such as `gpu` and `unlisted` tell every consumer what a workload needs, rather than what kind it is, so the workloads with a `gpu`, the models, start one after another.
+Capabilities such as `gpu` and `unlisted` tell every consumer what a workload needs, rather than what kind it is, so the workloads with a `gpu`, the models, start one after another on each GPU.
 `native.nix` with `fetch.nix`, or `container.nix`, renders the units of a backend from its records, and `gateway` those of the gateway.
 
 ## CLI dialects
@@ -39,9 +39,10 @@ The other units would need DNS, CA certificates, compilers, the graphics drivers
   With the NVIDIA driver enabled, it defaults to the device groups `char-nvidia`, `char-nvidiactl` and `char-nvidia-uvm` of `/proc/devices`, which CUDA needs, and otherwise to `char-drm` and `char-kfd`, the render nodes of every stack and ROCm's `/dev/kfd`.
   systemd skips a group that does not exist when the service starts, such as `kfd` without ROCm, or the group of a driver loaded later.
   A catch-all such as `char-*` would allow every group and is left to users.
-  Groups cover every GPU, since the minor of `/dev/nvidia<N>` follows probe order and may change between boots, so `CUDA_VISIBLE_DEVICES` places a model instead.
-  It takes GPU UUIDs, or indices, which `CUDA_DEVICE_ORDER = "PCI_BUS_ID"` on every server ties to the slots.
-  Level Zero's indices follow the slots through `ZE_ENABLE_PCI_ID_DEVICE_ORDER = "1"`, while ROCm offers no such switch, so `ROCR_VISIBLE_DEVICES` should take GPU UUIDs.
+  Groups cover every GPU, since the minor of `/dev/nvidia<N>` follows probe order and may change between boots, so a model's `gpus` place it instead, through the variable of each vendor's runtime.
+  That is `CUDA_VISIBLE_DEVICES` with GPU UUIDs for NVIDIA, and `ROCR_VISIBLE_DEVICES` with GPU UUIDs for AMD, since ROCm offers no switch to tie its indices to the slots.
+  Level Zero's `ZE_AFFINITY_MASK` only takes indices, which `ZE_ENABLE_PCI_ID_DEVICE_ORDER = "1"` ties to the slots.
+  Containers select their GPUs the same way, since CDI names are vendor specific, those of AMD being indices only, so their `container.devices` expose every GPU by default.
   ROCm needs `/dev/kfd` beside `char-drm`, and Level Zero only the latter.
 - `PrivateUsers = "identity"`, since `true` would map those groups to `nobody`.
 - `MemoryDenyWriteExecute = false` for the JIT compilers of torch, triton, CUDA and SYCL.
@@ -91,8 +92,9 @@ A container gets that time as Podman's `StopTimeout=`, and its unit ten seconds 
 A native server is `Type=exec` with an `ExecStartPost=` of `llmhop internal wait-healthy` that polls `/health` and also watches `$MAINPID`, so a crashed server does not stay `activating` until the timeout.
 It calls the binary at the stable path `/etc/llmhop/bin/llmhop`, so a changed llmhop binary does not restart every server.
 Containers use Podman's `Notify=healthy`.
-Startup is chained by `name`, since two workers profiling GPU memory on one device both see it free and run out of memory.
-Each server `Wants=` its predecessor besides starting after it, since `After=` only orders jobs queued together, and `switch-to-configuration` queues its starts one at a time in no particular order.
+Two workers profiling GPU memory on one device both see it free and run out of memory, so each server starts after every server before it by `name`, across every backend, that shares a GPU with it.
+One without `gpus` shares every GPU, while servers on disjoint GPUs start in parallel.
+Each server `Wants=` its predecessors besides starting after them, since `After=` only orders jobs queued together, and `switch-to-configuration` queues its starts one at a time in no particular order.
 Starting a server thus also queues its predecessors, which are no-ops while they run.
 The gateway is `PartOf=` its listeners, so restarting a socket also restarts the gateway that holds it.
 Listener configuration changes also trigger a native gateway restart on NixOS.

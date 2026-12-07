@@ -18,7 +18,7 @@ let
 in
 rec {
   # Enabled workloads of `collection` sorted by ascending `name`, the order
-  # servers are emitted and chained in, by the key they are declared under.
+  # servers are emitted in, by the key they are declared under.
   sorted =
     collection:
     lib.pipe collection [
@@ -246,6 +246,17 @@ rec {
               mounts = lib.optionals wrapped (scriptMounts script);
               inherit (engine) metricsPath streamUsage;
               gpu = {
+                inherit (workload) gpus;
+                environment = {
+                  # Tensor parallelism stays on loopback and off InfiniBand,
+                  # since Gloo would bind the address of the hostname, such as
+                  # `127.0.0.2`, which the IP address filter of an offline
+                  # server drops.
+                  GLOO_SOCKET_IFNAME = "lo";
+                  NCCL_SOCKET_IFNAME = "lo";
+                  NCCL_IB_DISABLE = "1";
+                }
+                // util.visibleDevices llmhop.gpus workload.gpus;
                 nativeDevices = workload.native.devices;
                 containerDevices = workload.container.devices;
                 inherit (workload.container) shmSize;

@@ -18,35 +18,36 @@ lib.mergeAttrsList (
     llmhop:
     lib.concatMap (name: llmhop.${name}.workloads) (lib.attrNames (import ../../engines.nix lib));
 
-  # `perWorkload` applied to each of `workloads` with the units it wants and
-  # starts after: for one with a `gpu`, the one with a `gpu` before it while
-  # `startupOrdering`, so GPU memory profiling never overlaps. See
-  # "Lifecycle" in the module internals documentation.
-  chain =
-    startupOrdering: workloads: perWorkload:
+  # `render` applied to each of `workloads` with the units it wants and
+  # starts after: every server before it by `name`, across every backend,
+  # that shares a GPU with it, where one without `gpus` shares every GPU.
+  # See "Lifecycle" in the module internals documentation.
+  renderServerUnits =
+    llmhop: workloads: render:
     let
-      chained = lib.filter (w: w.gpu != null) workloads;
+      order = w: [
+        w.name
+        w.unit
+      ];
+      servers = lib.filter (w: w.gpu != null) (allWorkloads llmhop);
+      shares = a: b: a == null || b == null || lib.intersectLists a b != [ ];
+      predecessors =
+        workload:
+        lib.optionals (workload.gpu != null) (
+          map (w: "${w.unit}.service") (
+            lib.filter (w: order w < order workload && shares w.gpu.gpus workload.gpu.gpus) servers
+          )
+        );
     in
-    lib.mkMerge (
-      lib.imap0 (
-        index: workload:
-        perWorkload workload (
-          lib.optional (startupOrdering && index > 0) "${(lib.elemAt chained (index - 1)).unit}.service"
-        )
-      ) chained
-      ++ map (workload: perWorkload workload [ ]) (lib.filter (w: w.gpu == null) workloads)
-    );
+    lib.mkMerge (map (workload: render workload (predecessors workload)) workloads);
 
   # The environment of the server of `workload` of the backend `cfg`, with
   # its caches below `cache` and its credential references resolved by
   # `resolve`. It reads its hub cache and keeps its runtime
   # caches beside it rather than in the read-only or ephemeral `$HOME`. Later
   # layers override earlier ones: these defaults, the engine's `environment`,
-  # `extra`, the engine's opt-out of its implicit config, then for a model
-  # the transports of tensor parallelism, kept on loopback and off any
-  # InfiniBand fabric since Gloo would otherwise bind the address the
-  # hostname resolves to, such as `127.0.0.2`, which the IP address filter of
-  # an offline server drops, and finally the backend's and the workload's own
+  # `extra`, the engine's opt-out of its implicit config, a model's GPU
+  # `environment`, and finally the backend's and the workload's own
   # environment.
   serverEnvironment =
     {
@@ -79,11 +80,7 @@ lib.mergeAttrsList (
     // engine.environment
     // extra
     // engine.implicitConfig.environment
-    // lib.optionalAttrs (workload.gpu != null) {
-      GLOO_SOCKET_IFNAME = "lo";
-      NCCL_SOCKET_IFNAME = "lo";
-      NCCL_IB_DISABLE = "1";
-    }
+    // lib.optionalAttrs (workload.gpu != null) workload.gpu.environment
     // resolve (cfg.environment // workload.environment);
 
   # Seconds a stopped server of the backend `cfg` has to drain its requests

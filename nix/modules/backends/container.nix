@@ -78,6 +78,6 @@ in
 lib.mkIf (workloads != [ ]) {
   virtualisation.quadlet = {
     enable = true;
-    containers = wl.chain cfg.startupOrdering workloads containers;
+    containers = wl.renderServerUnits llmhop workloads containers;
   };
 }

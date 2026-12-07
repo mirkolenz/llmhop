@@ -47,6 +47,26 @@ rec {
   # The path every server answers with success once it is ready.
   healthPath = "/health";
 
+  # The variable through which the runtime of each GPU vendor selects its
+  # devices, which every runtime of llmhop exposes in full.
+  visibleDevicesVariables = {
+    nvidia = "CUDA_VISIBLE_DEVICES";
+    amd = "ROCR_VISIBLE_DEVICES";
+    intel = "ZE_AFFINITY_MASK";
+  };
+
+  # The variables selecting the GPUs `names` of `inventory`, none for `null`.
+  visibleDevices =
+    inventory: names:
+    lib.optionalAttrs (names != null) (
+      lib.mapAttrs' (
+        vendor: gpus:
+        lib.nameValuePair visibleDevicesVariables.${vendor} (
+          lib.concatStringsSep "," (lib.catAttrs "id" gpus)
+        )
+      ) (lib.groupBy (gpu: gpu.vendor) (map (name: inventory.${name}) names))
+    );
+
   # The `ListenStream=` of a listener, its `socket` without a `port`, or its
   # `port` on `host`, alone for every interface.
   listenStream =

@@ -29,7 +29,7 @@ let
   # units of the servers, and thereby the servers, unchanged.
   etcExecutable = "llmhop/bin/llmhop";
 
-  # The server of `workload`, started after `after` and after its fetcher,
+  # The server of `workload`, started after its predecessors and its fetcher,
   # which shares its identity and cache. See "Offline servers" and "Python
   # backends built from wheels" in the module internals documentation.
   services =
@@ -171,7 +171,7 @@ let
 in
 lib.mkMerge [
   {
-    systemd.services = wl.chain cfg.startupOrdering workloads services;
+    systemd.services = wl.renderServerUnits llmhop workloads services;
     environment.etc.${etcExecutable}.source = lib.getExe llmhop.package;
     # Every workload owns its own directory below the root, and every
     # rule of llmhop shares one file. Its sockets share the root of every

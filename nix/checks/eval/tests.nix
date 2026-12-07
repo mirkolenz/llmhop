@@ -26,6 +26,7 @@
   routedModels,
   policed,
   replicas,
+  pinned,
   mkSystem,
   mkContainer,
   nativeVllm,
@@ -291,6 +292,39 @@
         "llama-cpp-b-refresh.service"
         "llama-cpp-a.service"
       ];
+    };
+  };
+
+  testGpuOrdering = {
+    expr = lib.mapAttrs (_: unit: {
+      inherit (unit) after;
+      visible = lib.filterAttrs (
+        name: _: lib.elem name (lib.attrValues util.visibleDevicesVariables)
+      ) unit.environment;
+    }) (lib.getAttrs [ "vllm-a" "llama-cpp-b" "llama-cpp-c" "vllm-d" ] pinned.systemd.services);
+    expected = {
+      vllm-a = {
+        after = [ ];
+        visible.CUDA_VISIBLE_DEVICES = "GPU-0";
+      };
+      llama-cpp-b = {
+        after = [ ];
+        visible.ROCR_VISIBLE_DEVICES = "GPU-1";
+      };
+      llama-cpp-c = {
+        after = [
+          "llama-cpp-b.service"
+          "vllm-a.service"
+        ];
+        visible = { };
+      };
+      vllm-d = {
+        after = [
+          "llama-cpp-c.service"
+          "vllm-a.service"
+        ];
+        visible.CUDA_VISIBLE_DEVICES = "GPU-0";
+      };
     };
   };
 

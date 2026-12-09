@@ -563,7 +563,7 @@ Native vLLM and SGLang run from upstream's wheels, pinned in a small [uv](https:
 [project]
 name = "vllm-env"
 requires-python = "==3.12.*"
-dependencies = ["vllm==0.16.2"]
+dependencies = ["vllm==0.35.0"]
 ```
 
 `mkUvEnv` builds against the lowest admitted Python and bakes the GPU driver runpath into the wheels, while the driver itself comes from `hardware.graphics` and your vendor configuration.
@@ -630,7 +630,7 @@ A key is an unsigned 64-bit integer credential, never entering the Nix store or 
 (umask 077; od -An -N8 -tu8 /dev/urandom | tr -d ' \n' > /etc/credstore/llmhop.watermark-key.vllm.2026-10)
 ```
 
-vLLM reads the key through `key_file` of its `WatermarkConfig`, which requires a vLLM newer than 0.34.0.
+vLLM reads the key through `key_file` of its `WatermarkConfig`, which requires vLLM 0.35.0 or newer.
 SGLang reads its keys from its config file, which the watermark script writes into the server's private `/tmp`, and takes a second key for dual-key watermarking as `secondaryCredential`, such as `llmhop.watermark-key-b.sglang.2026-10`.
 The keys default to `llmhop.watermark-key.<engine>`.
 Its `settings` are SGLang's watermark config without `key` and `key_b`, such as `context_window` and `enforce_all`, which keeps clients from opting out.

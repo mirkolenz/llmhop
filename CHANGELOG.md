@@ -1,5 +1,11 @@
 # Changelog
 
+## [4.4.1](https://github.com/mirkolenz/llmhop/compare/v4.4.0...v4.4.1) (2026-12-13)
+
+### Bug Fixes
+
+* **nixos:** share only model hub between fetchers and inference services ([617f78c](https://github.com/mirkolenz/llmhop/commit/617f78cafbaffe3492be29d77f26bda08dab3bdc))
+
 ## [4.4.0](https://github.com/mirkolenz/llmhop/compare/v4.3.4...v4.4.0) (2026-12-07)
 
 ### Features

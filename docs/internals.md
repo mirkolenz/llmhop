@@ -28,9 +28,9 @@ With every upstream a workload on a unix socket, it gets its own network namespa
 `<backend>-update` runs `systemctl` as root, which reaches systemd through its private socket without any capability, so it gets the baseline and its own network namespace.
 
 `checks.security` writes the `systemd-analyze security` report of every unit of the VM test's nodes to its output, and the VM test fails once a native unit exceeds the exposure of a fetcher, which needs the network.
-No unit gets a `RootDirectory=` such as the `confinement` of nixpkgs.
+Only fetchers get a private root, using the same systemd settings on NixOS and system-manager.
 The refresh units and `<backend>-update` run `systemctl`, which refuses to work in a chroot, even in the `+` commands that escape the rest of the sandbox.
-The other units would need DNS, CA certificates, compilers, the graphics drivers or the config the gateway reloads in place within their chroot.
+Servers need the host's compilers and graphics drivers, and the gateway reloads its config in place.
 
 ### GPU relaxations
 
@@ -104,7 +104,7 @@ Its config lives at the stable path `/etc/llmhop/config.json` with `reloadTrigge
 
 Only native servers have fetchers, since a fetcher and its refresh unit share the cache with the server, which a container would have to own across a user namespace on the host.
 A fetcher is a oneshot with `RemainAfterExit=`, which its server `Wants=` and is ordered after, but does not `Requires=`, so a failed fetch leaves a running server alone.
-It shares its server's identity, so both see the cache under one owner, and every workload has its own cache, so no fetch changes what another server loaded.
+It shares its server's identity and the model hub, so each workload keeps a single owner for its weights.
 Fetchers keep systemd's default start limit, since they do not restart automatically and may need several manual retries.
 
 Every start or restart of a fetcher also starts `<unit>-refresh`, which it `Wants=`.
@@ -114,7 +114,7 @@ Telling a changed model from an unchanged one would need state, since a moved re
 It resets the server's start limit first, so planned restarts do not use it up, and `try-restart` leaves a stopped or failed server down, so a server that hit its start limit waits for a manual start.
 The server starts after it, so a first download finds the server still waiting rather than restarting it.
 
-The fetcher controls everything in the cache, so no command touching it runs with more privileges than the cache owner, or a planted symlink could redirect a privileged write or deletion.
+The fetcher controls everything in the hub, so no command touching it runs with more privileges than the cache owner, or a planted symlink could redirect a privileged write or deletion.
 The refresh unit prunes as the backend's `user`, writing only the hub cache and opening no socket, since a root owner could otherwise reach systemd or Podman.
 Only its `systemctl` step runs as root, and it reads no file.
 
@@ -131,8 +131,11 @@ A clash between the adapters of different models reaches `llmhop check` of the g
 
 ## Directory layout
 
-Each native workload's `cache.directory/<key>` is the `HF_HOME` of its fetcher and server, holding the hub cache in `hub/`, which the server can only read, beside the server's runtime caches.
-It is no `CacheDirectory=`, which would have to stay below `/var/cache`.
+Each native server uses `cache.directory/<key>` as `HF_HOME`, with a read-only `hub/` beside its writable runtime caches.
+The fetcher uses its private `/tmp` as `HF_HOME` and mounts only that workload's hub at `/tmp/hub`.
+Its temporary root exposes the Nix store and resolver files read-only, leaving the server's runtime caches outside.
+The fetcher uses the system trust bundle on NixOS and the nixpkgs CA bundle with system-manager.
+The model cache can live on a data disk outside `/var/cache`, where `CacheDirectory=` would put it.
 A container keeps everything in the named volume of its unit at `/var/cache/llmhop`, which Podman creates on first use, so a bundle needs no tmpfiles rule.
 A container has no fetcher, so its server downloads its repositories while starting, within the hour of `TimeoutStartSec=` that every server gets, and a slower first download restarts it, resuming from the volume.
 

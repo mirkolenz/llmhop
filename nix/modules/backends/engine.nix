@@ -26,6 +26,8 @@ let
       cfg
       workloads
       ;
+    # system-manager has no NixOS PKI module.
+    caBundle = config.security.pki.caBundle or "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
   };
 
 in

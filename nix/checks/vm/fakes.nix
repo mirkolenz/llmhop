@@ -33,14 +33,19 @@ rec {
 
     repo = sys.argv[sys.argv.index("-hf") + 1].split(":")[0]
     cache = pathlib.Path(os.environ["HF_HOME"], "hub", "models--" + repo.replace("/", "--"))
-    request = pathlib.Path(os.environ["HF_HOME"], "request")
-    commit = request.read_text().strip() if request.exists() else "a1"
+    if "COMMIT" in os.environ:
+        assert os.environ["HF_TOKEN"] == "download-token"
+        assert pathlib.Path(os.environ["SSL_CERT_FILE"]).is_file()
+        assert not pathlib.Path("/var/cache/llama-cpp/fake-model").exists()
+        assert not pathlib.Path("/run/download.env").exists()
+
+    commit = os.environ.get("COMMIT", "a1")
     (cache / "snapshots" / commit).mkdir(parents=True, exist_ok=True)
     (cache / "refs").mkdir(exist_ok=True)
     # Rewritten on every fetch, as by llama.cpp.
     (cache / "refs" / "main").write_text(commit)
 
-    if pathlib.Path(os.environ["HF_HOME"], "fail-download").exists():
+    if os.environ.get("FAIL_DOWNLOAD"):
         sys.exit(1)
 
     (cache / "snapshots" / commit / "model.gguf").write_text(commit)
@@ -76,6 +81,10 @@ rec {
         subprocess.run([str(llama), "download", "-hf", repo], check=True)
 
     hub = pathlib.Path(os.environ["HF_HOME"], "hub", "models--example--fake")
+    if os.environ.get("LLAMA_ARG_OFFLINE") == "1":
+        assert os.statvfs(hub).f_flag & os.ST_RDONLY
+        assert "HF_TOKEN" not in os.environ
+
     commit = (hub / "refs" / "main").read_text().strip()
     assert (hub / "snapshots" / commit / "model.gguf").read_text() == commit
 

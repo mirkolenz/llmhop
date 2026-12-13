@@ -1,5 +1,5 @@
 # The config of the native fetchers of a backend: each workload's fetcher
-# downloading into its own cache, a refresh unit pruning that cache and
+# downloading into its hub, a refresh unit pruning that hub and
 # restarting the server after a successful fetch, and `<name>-update`
 # refetching everything. See "Fetching" in the module internals
 # documentation.
@@ -7,6 +7,7 @@
   lib,
   pkgs,
   utils,
+  caBundle,
   engine,
   llmhop,
   cfg,
@@ -18,12 +19,13 @@ let
   wl = import ./workload lib;
   inherit (llmhop) systemctl;
   inherit (wl.nativeCache cfg)
-    cacheDirectory
     hubDirectory
     fetchUnit
     refreshUnit
     ;
   owner = "services.llmhop.${name}";
+  # The fetcher's private `HF_HOME`, holding only the bind-mounted hub.
+  home = "/tmp";
   fetching = lib.filter (w: w.fetches) workloads;
 
   # The file of the hub cache of `workload` and the cache `name` and
@@ -59,13 +61,13 @@ let
       ${lib.escapeShellArgs (engine.fetch workload.package repository)}
     '') workload.repositories;
 
-  # The fetcher of `workload`, sharing its identity and cache, with network
-  # access and the backend's `fetch` credentials, and its refresh.
+  # Only the hub persists across downloads. The server's runtime caches
+  # stay outside the fetcher's root, even though both run as the same user.
   units =
     workload:
     let
       inherit (workload) unit;
-      cache = cacheDirectory workload;
+      hub = hubDirectory workload;
     in
     {
       # A oneshot its server wants but does not require, so a failed fetch
@@ -78,20 +80,30 @@ let
         ];
         after = [ "network-online.target" ];
         environment = {
-          HF_HOME = cache;
-          HOME = "/tmp";
+          HF_HOME = home;
+          HOME = home;
+          SSL_CERT_FILE = caBundle;
         }
         // engine.implicitConfig.environment
         // util.systemdEnvironment cfg.fetch.credentials cfg.fetch.environment;
         serviceConfig =
           util.accountServiceConfig cfg
           // util.credentialServiceConfig cfg.fetch.credentials
-          // {
+          // rec {
             Type = "oneshot";
             RemainAfterExit = true;
             TimeoutStartSec = "infinity";
-            InaccessiblePaths = util.optionalPaths engine.implicitConfig.paths;
-            ReadWritePaths = [ cache ];
+            # Use a private root as in NixOS confinement, also on system-manager.
+            RuntimeDirectory = "confinement/%n";
+            RootDirectory = "/run/${RuntimeDirectory}";
+            MountAPIVFS = true;
+            InaccessiblePaths = [ "-+${RootDirectory}" ] ++ util.optionalPaths engine.implicitConfig.paths;
+            BindPaths = [ "${hub}:${home}/hub" ];
+            BindReadOnlyPaths = [
+              builtins.storeDir
+              "-/etc/hosts"
+              "-/etc/resolv.conf"
+            ];
             EnvironmentFile = util.environmentFiles [ cfg.fetch ];
             ExecStart = pkgs.writeShellScript (fetchUnit workload) (fetchScript workload);
           };
@@ -105,7 +117,7 @@ let
         # Only after a complete download.
         requires = [ "${fetchUnit workload}.service" ];
         after = [ "${fetchUnit workload}.service" ];
-        serviceConfig = util.hubSandbox cfg (hubDirectory workload) // {
+        serviceConfig = util.hubSandbox cfg hub // {
           Type = "oneshot";
           ExecStartPre = utils.escapeSystemdExecArgs [
             (lib.getExe llmhop.package)

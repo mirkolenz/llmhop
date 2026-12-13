@@ -464,7 +464,8 @@ Set `port` to bind `<host>:<port>` instead, which SGLang and every container alw
 
 #### Fetching and offline servers
 
-Natively, each model has a fetcher `<engine>-<key>-fetch` that downloads everything into the model's own cache `cache.directory/<key>`, after which the server runs offline from it.
+Natively, each model has a fetcher `<engine>-<key>-fetch` that downloads its repositories into `cache.directory/<key>/hub`.
+The server reads this directory offline and keeps its writable runtime caches private from the fetcher.
 A `model` that is an absolute path has no fetcher.
 `extraRepositories` lists further repositories that `settings` reference, such as a draft model, and `revision` pins a branch, tag or commit:
 

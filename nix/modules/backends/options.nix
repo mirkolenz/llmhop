@@ -105,9 +105,9 @@ in
         default = "/var/cache/${name}";
         description = ''
           Root of the cache directories of this backend's workloads, created
-          with mode `0711`, each `<key>` the `HF_HOME` of one fetcher and its
-          server, created with mode `0700` for `user` and `group`. The
-          fetcher writes its `hub/`, which the server only reads. Point it at
+          with mode `0711`, each `<key>` the server's `HF_HOME`, created with
+          mode `0700` for `user` and `group`. Only `hub/` is shared with the
+          fetcher, which writes it while the server only reads it. Point it at
           a data disk for large models. A container keeps its cache in the
           Podman volume of its unit instead. ${nativeOnly}
         '';

@@ -241,7 +241,14 @@
       token = containsAll [
         ''HF_TOKEN=$(cat "$token")''
       ] nativeFetcher.serviceConfig.ExecStart.text;
-      inherit (nativeFetcher.serviceConfig) ImportCredential;
+      inherit (nativeFetcher.serviceConfig)
+        ImportCredential
+        RootDirectory
+        BindPaths
+        PrivateTmp
+        ;
+      inherit (nativeFetcher.environment) HF_HOME;
+      trust = nativeFetcher.environment.SSL_CERT_FILE == native.security.pki.caBundle;
       inherit (nativeWorker.environment) HF_HUB_OFFLINE;
       # Each engine gets only its own switch.
       llamaOffline = sockets.systemd.services.llama-cpp-a.environment.LLAMA_ARG_OFFLINE;
@@ -257,6 +264,11 @@
       script = true;
       token = true;
       ImportCredential = [ "llmhop.hf-token" ];
+      BindPaths = [ "/var/cache/vllm/test/hub:/tmp/hub" ];
+      PrivateTmp = true;
+      HF_HOME = "/tmp";
+      trust = true;
+      RootDirectory = "/run/confinement/%n";
       HF_HUB_OFFLINE = "1";
       llamaOffline = "1";
       vllmOffline = false;
@@ -271,6 +283,8 @@
 
   testSockets = {
     expr = {
+      inherit (sockets.systemd.services.llmhop.serviceConfig) RestrictAddressFamilies;
+      inherit (sockets.systemd.services.vllm-test.serviceConfig) PrivateNetwork;
       inherit (socketRules.d) mode;
       uds = containsAll [
         ''"--uds" "/run/sockets/llmhop/vllm-test/http.sock"''
@@ -280,6 +294,8 @@
       after = sockets.systemd.services.llama-cpp-b.after;
     };
     expected = {
+      RestrictAddressFamilies = [ "AF_UNIX" ];
+      PrivateNetwork = true;
       mode = "0711";
       uds = true;
       routed = [ "unix:///run/sockets/llmhop/vllm-test/http.sock" ];

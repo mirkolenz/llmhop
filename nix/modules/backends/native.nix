@@ -8,6 +8,7 @@
   llmhop,
   cfg,
   workloads,
+  ...
 }:
 let
   inherit (engine) name;
@@ -30,7 +31,7 @@ let
   etcExecutable = "llmhop/bin/llmhop";
 
   # The server of `workload`, started after its predecessors and its fetcher,
-  # which shares its identity and cache. See "Offline servers" and "Python
+  # which shares its identity and hub. See "Offline servers" and "Python
   # backends built from wheels" in the module internals documentation.
   services =
     workload: after:

@@ -43,6 +43,7 @@ testers.runNixOSTest {
       "credstore/llmhop.api-key.client" = credential tokens.client { };
       # The guest's policy allows only another model.
       "credstore/llmhop.api-key.guest" = credential tokens.guest { policy = "guest"; };
+      "credstore/llmhop.hf-token" = secretFile "download-token";
       "llmhop/worker-key" = secretFile "worker-secret";
     };
 
@@ -69,6 +70,10 @@ testers.runNixOSTest {
     services.llmhop = {
       llama-cpp = {
         enable = true;
+        fetch = {
+          hfTokenCredential = "llmhop.hf-token";
+          environmentFile = "/run/download.env";
+        };
         package = pkgs.symlinkJoin {
           name = "fake-llama-cpp";
           paths = [
@@ -190,6 +195,7 @@ testers.runNixOSTest {
           machine.succeed("curl --max-time 5 -fsS --unix-socket /run/llmhop/local.sock http://localhost/llmhop/health")
 
       with subtest("a loading model holds its unit in activating after its fetch"):
+          machine.succeed("echo COMMIT=a1 > /run/download.env")
           machine.succeed("systemctl start --no-block llama-cpp-fake-model")
           machine.wait_until_succeeds("systemctl show -P ActiveState llama-cpp-fake-model | grep -qx activating")
           assert machine.get_unit_property("llama-cpp-fake-model-fetch", "Result") == "success"
@@ -265,13 +271,13 @@ testers.runNixOSTest {
 
       with subtest("only a successful resumed download prunes and restarts"):
           pid = machine.get_unit_property(worker, "MainPID")
-          machine.succeed(f"echo b2 > {cache}/request; touch {cache}/fail-download")
+          machine.succeed("printf 'COMMIT=b2\\nFAIL_DOWNLOAD=1\\n' > /run/download.env")
           machine.fail(f"systemctl restart {worker}-fetch")
           assert machine.get_unit_property(worker, "MainPID") == pid
           machine.succeed(f"test -d {snapshots}/b2; test -f {snapshots}/a1/model.gguf")
           machine.fail(f"test -e {snapshots}/b2/model.gguf")
 
-          machine.succeed(f"rm {cache}/fail-download; systemctl restart {worker}-fetch")
+          machine.succeed(f"echo COMMIT=b2 > /run/download.env; systemctl restart {worker}-fetch")
           wait_restarted(machine, worker, pid)
           machine.succeed(f"test -f {snapshots}/b2/model.gguf")
           machine.fail(f"test -e {snapshots}/a1")

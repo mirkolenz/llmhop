@@ -18,7 +18,7 @@ buildGoLatestModule (finalAttrs: {
       ../internal
     ];
   };
-  vendorHash = "sha256-EOuYwZXLQfit289s2hS8DKdLfAR3SjBeRty4spnwAYA=";
+  vendorHash = "sha256-mK73MbUljo2/NyLAbLGSdtIpKvq54brR3KbcROl4Dho=";
   # Renames the module derivation per go.sum, so a stale vendorHash fails
   # instead of silently reusing the cached modules of the old go.sum.
   goSum = ../go.sum;

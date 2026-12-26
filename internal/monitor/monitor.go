@@ -66,10 +66,6 @@ func requireTerminal() error {
 	return nil
 }
 
-// fps bounds how often the terminal is redrawn, which keeps it responsive
-// while it idles between polls.
-const fps = 10
-
 // baseline bounds the time between the first two polls, the first of which
 // only sets the baseline of the rates, so that they show at once.
 const baseline = 250 * time.Millisecond
@@ -78,7 +74,7 @@ const baseline = 250 * time.Millisecond
 // until quit.
 func run(source string, interval time.Duration, collect func(context.Context) *snapshot) error {
 	t := &top{source: source, interval: interval, collect: collect, trends: make(trends)}
-	_, err := tea.NewProgram(t, tea.WithFPS(fps)).Run()
+	_, err := tea.NewProgram(t).Run()
 
 	return err
 }

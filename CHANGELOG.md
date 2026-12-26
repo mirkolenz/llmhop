@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.4.2](https://github.com/mirkolenz/llmhop/compare/v4.4.1...v4.4.2) (2026-12-26)
+
+### Bug Fixes
+
+* **nixos:** simplify vllm watermark detector lookup ([276d2d7](https://github.com/mirkolenz/llmhop/commit/276d2d7bca2f16b184f38ba427a9fdb02546583d))
+* **top:** use default frame rate of bubbletea ([54044b4](https://github.com/mirkolenz/llmhop/commit/54044b434bce76dec84819913f128cabf3937da0))
+
 ## [4.4.1](https://github.com/mirkolenz/llmhop/compare/v4.4.0...v4.4.1) (2026-12-13)
 
 ### Bug Fixes

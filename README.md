@@ -376,7 +376,7 @@ Without the gateway, each model serves clients on its own socket or `port`, and 
 
 ### Inference backends
 
-Each backend serves the entries of its `models` as isolated workers, and all backends can run side by side:
+Each backend serves the entries of its `models` as isolated workers, and all backends can run side by side, with vLLM 0.35.0 as the oldest supported release:
 
 ```nix
 services.llmhop = {
@@ -418,6 +418,7 @@ vLLM serves an adapter under its own name, while SGLang serves it as `<model>:<a
 
 Several GPUs serve one model faster as data-parallel ranks of one server, set by `dataParallelSize = 2` on a vLLM or SGLang model, than as separate models, since the server balances requests by its own load and cache state.
 vLLM then runs several API frontends by default, each storing the responses of the Responses API on its own, so stored responses need `settings.api-server-count = 1`.
+A mixture-of-experts model combining `loras` with `dataParallelSize` needs vLLM 0.36.0 or newer and a `settings.max-loras`, 1 by default, of at least the number of its adapters, since vLLM loads all of them at startup.
 
 Workloads sharing a `name` are replicas, which the gateway [balances](#balancing-and-affinity) as one model with the URL of each, while each keeps its own unit, port or socket and cache.
 Unit names, caches, state directories, sockets and Podman volumes derive from a workload's attribute key rather than its `name`, so a model whose `name` differs from its key moves to new paths and downloads its repositories again.
@@ -631,7 +632,7 @@ A key is an unsigned 64-bit integer credential, never entering the Nix store or 
 (umask 077; od -An -N8 -tu8 /dev/urandom | tr -d ' \n' > /etc/credstore/llmhop.watermark-key.vllm.2026-10)
 ```
 
-vLLM reads the key through `key_file` of its `WatermarkConfig`, which requires vLLM 0.35.0 or newer.
+vLLM reads the key through `key_file` of its `WatermarkConfig`.
 SGLang reads its keys from its config file, which the watermark script writes into the server's private `/tmp`, and takes a second key for dual-key watermarking as `secondaryCredential`, such as `llmhop.watermark-key-b.sglang.2026-10`.
 The keys default to `llmhop.watermark-key.<engine>`.
 Its `settings` are SGLang's watermark config without `key` and `key_b`, such as `context_window` and `enforce_all`, which keeps clients from opting out.

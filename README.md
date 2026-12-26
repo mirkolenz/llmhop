@@ -24,13 +24,13 @@ A name ending in `*`, such as `openai/*`, is a wildcard routing every name it pr
 
 llmhop reserves the prefix `/llmhop/` for its own routes and answers an unknown path below it with `404`, while every other path passes through unchanged, so the APIs of the engines outside `/v1/`, such as `/tokenize`, keep working.
 
-| Path                              | Key    | Purpose                                                        |
-| --------------------------------- | ------ | -------------------------------------------------------------- |
-| every path outside `/llmhop/`     | client | requests routed by their `model`, and the models API            |
-| `GET /llmhop/health`              | none   | `{ "status": "ok", "models": 3 }`, the listed models and aliases |
-| `GET /llmhop/readiness`           | none   | the readiness of the backends                                  |
-| `/llmhop/proxy/{model}/{path}`    | client | any path of the backend of a model, with the prefix stripped    |
-| `GET /llmhop/metrics`             | none   | the [metrics](#metrics) of llmhop, on metrics listeners only    |
+| Path                           | Key    | Purpose                                                          |
+| ------------------------------ | ------ | ---------------------------------------------------------------- |
+| every path outside `/llmhop/`  | client | requests routed by their `model`, and the models API             |
+| `GET /llmhop/health`           | none   | `{ "status": "ok", "models": 3 }`, the listed models and aliases |
+| `GET /llmhop/readiness`        | none   | the readiness of the backends                                    |
+| `/llmhop/proxy/{model}/{path}` | client | any path of the backend of a model, with the prefix stripped     |
+| `GET /llmhop/metrics`          | none   | the [metrics](#metrics) of llmhop, on metrics listeners only     |
 
 A request under `/llmhop/proxy/{model}/` is routed by its path, with the prefix stripped and the body forwarded verbatim, for requests without a `model` in their body, such as `/generate` of SGLang.
 Its body streams unparsed, unless it is JSON that a `body` [affinity](#balancing-and-affinity) source may read for a model with several targets.
@@ -71,18 +71,18 @@ An avoided server serves only once every other one is avoided or tried.
 
 Every error is JSON in the shape of OpenAI, as in `{"error": {"message": "...", "type": "not_found_error", "code": "model_not_found"}}`.
 
-| Status | Meaning                                                           |
-| ------ | ----------------------------------------------------------------- |
-| `400`  | an invalid body, a missing `model`, an unreadable body, or a multipart body to an alias rewriting the `model` |
-| `401`  | missing, invalid or expired key, with `WWW-Authenticate: Bearer`   |
+| Status | Meaning                                                                                                                                               |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `400`  | an invalid body, a missing `model`, an unreadable body, or a multipart body to an alias rewriting the `model`                                         |
+| `401`  | missing, invalid or expired key, with `WWW-Authenticate: Bearer`                                                                                      |
 | `403`  | a model the client may not use, a request whose usage a token limit cannot meter, or a cross-site request or foreign host on the listener of a client |
-| `404`  | unknown model, or an unknown path below `/llmhop/`                 |
-| `408`  | the body did not arrive within a minute                            |
-| `413`  | the body exceeds `maxBodyBytes`                                    |
-| `429`  | the model or client reached `maxConcurrentRequests`, with `Retry-After: 1`, or a rate limit of the client, with `Retry-After` |
-| `502`  | the backend is unreachable                                         |
-| `503`  | the `maxBufferedBytes` budget is exhausted, with `Retry-After: 1`  |
-| `504`  | the backend exceeded `responseTimeoutSeconds`                      |
+| `404`  | unknown model, or an unknown path below `/llmhop/`                                                                                                    |
+| `408`  | the body did not arrive within a minute                                                                                                               |
+| `413`  | the body exceeds `maxBodyBytes`                                                                                                                       |
+| `429`  | the model or client reached `maxConcurrentRequests`, with `Retry-After: 1`, or a rate limit of the client, with `Retry-After`                         |
+| `502`  | the backend is unreachable                                                                                                                            |
+| `503`  | the `maxBufferedBytes` budget is exhausted, with `Retry-After: 1`                                                                                     |
+| `504`  | the backend exceeded `responseTimeoutSeconds`                                                                                                         |
 
 ## Configuration
 
@@ -176,14 +176,14 @@ The effective policy of a client resolves field by field from the client's own f
 A field set on a layer, even to `0` or `[]`, replaces it entirely, so a client can be granted more than the defaults.
 Without any client, every request belongs to the anonymous client `""`, which `defaults` limit.
 
-| Field                   | Meaning                                                                                                                       |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `models`                | allowlist of model names, aliases and detectors, also for `/llmhop/proxy/`, wildcards such as `qwen3-*` included, others get `403` and are not listed |
-| `maxConcurrentRequests` | requests of the client in flight, beyond which it waits in the model's queue                                                   |
-| `requestsPerMinute`     | token bucket of requests, `429` with `Retry-After` once empty                                                                  |
-| `tokensPerMinute`       | token bucket of the prompt and completion tokens that the responses report, drained while they stream, `429` with `Retry-After` once in debt |
+| Field                   | Meaning                                                                                                                                                                 |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `models`                | allowlist of model names, aliases and detectors, also for `/llmhop/proxy/`, wildcards such as `qwen3-*` included, others get `403` and are not listed                   |
+| `maxConcurrentRequests` | requests of the client in flight, beyond which it waits in the model's queue                                                                                            |
+| `requestsPerMinute`     | token bucket of requests, `429` with `Retry-After` once empty                                                                                                           |
+| `tokensPerMinute`       | token bucket of the prompt and completion tokens that the responses report, drained while they stream, `429` with `Retry-After` once in debt                            |
 | `slotSecondsPerMinute`  | token bucket of the seconds its requests hold their slots, drained while they run, `429` with `Retry-After` once in debt, so `60` allows one request running on average |
-| `weight`                | share of the client among those waiting for a saturated model, which admits them round-robin, one by default                   |
+| `weight`                | share of the client among those waiting for a saturated model, which admits them round-robin, one by default                                                            |
 
 `0`, `[]` or an absent field means no limit.
 A request must pass the limits of its client beside the `maxConcurrentRequests` of its model.
@@ -209,27 +209,27 @@ Every credential llmhop defines is named `llmhop.<kind>[.<instance>]`, as the AP
 
 A listener with `metrics` serves `GET /llmhop/metrics` in the Prometheus text format, which Prometheus or VictoriaMetrics scrape and `llmhop top` reads:
 
-| Series                                         | Labels                     | What                                                                       |
-| ---------------------------------------------- | -------------------------- | -------------------------------------------------------------------------- |
-| `llmhop_requests_total`                        | `client`, `model`, `status` | answered requests, where a rate limit shows as `429`                      |
-| `llmhop_tokens_total`                          | `client`, `model`, `kind`  | `prompt` and `completion` tokens that the responses of a client with `tokensPerMinute` reported |
-| `llmhop_unmetered_responses_total`             | `client`, `model`          | successful responses of a client with `tokensPerMinute` that reported no usage |
-| `llmhop_slot_seconds_total`                    | `client`                   | seconds the requests of the client held their slots, up to the scrape      |
-| `llmhop_request_duration_seconds`              | `model`                    | histogram of the durations of the successful requests sent in full                    |
-| `llmhop_request_first_token_seconds`           | `model`                    | histogram of the times to the first byte of the event streams among them, their first token |
-| `llmhop_queued_requests`                       | `model`                    | requests waiting for a slot                                                |
-| `llmhop_running_requests`                      | `model`, `client`          | requests holding a slot                                                    |
-| `llmhop_max_running_requests`                  | `model`                    | the slots of the model, absent without `maxConcurrentRequests`             |
-| `llmhop_client_max_running_requests`           | `client`                   | the slots of the client, absent without a limit                            |
-| `llmhop_client_max_requests_per_minute`        | `client`                   | the requests per minute of the client, absent without a limit              |
-| `llmhop_client_remaining_requests`             | `client`                   | the requests that remain to the client in its minute                       |
-| `llmhop_client_max_tokens_per_minute`          | `client`                   | the tokens per minute of the client, absent without a limit                |
-| `llmhop_client_remaining_tokens`               | `client`                   | the tokens that remain to the client in its minute                         |
-| `llmhop_client_max_slot_seconds_per_minute`    | `client`                   | the slot seconds per minute of the client, absent without a limit          |
-| `llmhop_client_remaining_slot_seconds`         | `client`                   | the slot seconds that remain to the client in its minute                   |
-| `llmhop_server_up`                             | `model`, `server`          | whether the server passed its latest probe, absent without a `healthPath` |
-| `llmhop_engine_*`                              | `model`, `server`          | what the engine of the server reports, absent without a `metricsPath`     |
-| `process_*`, `go_*`                            |                            | the process of llmhop                                                      |
+| Series                                      | Labels                      | What                                                                                            |
+| ------------------------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------- |
+| `llmhop_requests_total`                     | `client`, `model`, `status` | answered requests, where a rate limit shows as `429`                                            |
+| `llmhop_tokens_total`                       | `client`, `model`, `kind`   | `prompt` and `completion` tokens that the responses of a client with `tokensPerMinute` reported |
+| `llmhop_unmetered_responses_total`          | `client`, `model`           | successful responses of a client with `tokensPerMinute` that reported no usage                  |
+| `llmhop_slot_seconds_total`                 | `client`                    | seconds the requests of the client held their slots, up to the scrape                           |
+| `llmhop_request_duration_seconds`           | `model`                     | histogram of the durations of the successful requests sent in full                              |
+| `llmhop_request_first_token_seconds`        | `model`                     | histogram of the times to the first byte of the event streams among them, their first token     |
+| `llmhop_queued_requests`                    | `model`                     | requests waiting for a slot                                                                     |
+| `llmhop_running_requests`                   | `model`, `client`           | requests holding a slot                                                                         |
+| `llmhop_max_running_requests`               | `model`                     | the slots of the model, absent without `maxConcurrentRequests`                                  |
+| `llmhop_client_max_running_requests`        | `client`                    | the slots of the client, absent without a limit                                                 |
+| `llmhop_client_max_requests_per_minute`     | `client`                    | the requests per minute of the client, absent without a limit                                   |
+| `llmhop_client_remaining_requests`          | `client`                    | the requests that remain to the client in its minute                                            |
+| `llmhop_client_max_tokens_per_minute`       | `client`                    | the tokens per minute of the client, absent without a limit                                     |
+| `llmhop_client_remaining_tokens`            | `client`                    | the tokens that remain to the client in its minute                                              |
+| `llmhop_client_max_slot_seconds_per_minute` | `client`                    | the slot seconds per minute of the client, absent without a limit                               |
+| `llmhop_client_remaining_slot_seconds`      | `client`                    | the slot seconds that remain to the client in its minute                                        |
+| `llmhop_server_up`                          | `model`, `server`           | whether the server passed its latest probe, absent without a `healthPath`                       |
+| `llmhop_engine_*`                           | `model`, `server`           | what the engine of the server reports, absent without a `metricsPath`                           |
+| `process_*`, `go_*`                         |                             | the process of llmhop                                                                           |
 
 With a `metricsPath`, llmhop scrapes the Prometheus metrics of every server of a model when its metrics are requested, within two seconds, sharing a scrape with every request of the following second, so any number of viewers and scrapers costs an engine one scrape per second at most, and maps those of vLLM, SGLang and llama.cpp onto the same series, summed over the data-parallel ranks of a server: `running_requests`, `waiting_requests`, `kv_cache_usage_ratio` of its fullest rank, the counters `prompt_tokens_total`, `cached_prompt_tokens_total` and `generation_tokens_total`, and the sum and count of the times to the first token as `first_token_seconds`, each only if the engine reports it, beside `llmhop_engine_up`, which tells whether the server reported its metrics at all.
 So one scrape covers the engines on unix sockets, which Prometheus cannot reach, and one dashboard every engine, while a remote backend such as OpenAI reports only what llmhop measures itself.
@@ -265,18 +265,18 @@ nix run github:mirkolenz/llmhop -- serve --config config.json
 docker run --rm -p 8080:8080 -v ./config.json:/etc/llmhop/config.json ghcr.io/mirkolenz/llmhop
 ```
 
-| Command                                   | Purpose                                                                  |
-| ----------------------------------------- | ------------------------------------------------------------------------ |
-| `serve`                                   | serve the gateway, reloading the config on `SIGHUP`                      |
-| `check`                                   | validate the config without serving or reading secrets                   |
-| `key list`                                | list the clients of `clientCredentials` with their policy and expiry     |
-| `key create <client>`                     | store a key for a new client and print its token                         |
-| `key update <client>`                     | change the policy or expiry of a client, keeping its key                 |
-| `key rotate <client>`                     | replace the key of a client and print its token                          |
-| `key revoke <client>`                     | delete the key of a client                                               |
-| `key generate`                            | print a new token and its credential, storing nothing                    |
-| `top`                                     | monitor the gateway and the host with its GPUs, disks and network live   |
-| `usage [--by client\|model\|policy]`      | print the requests and errors of the log on stdin by group               |
+| Command                              | Purpose                                                                |
+| ------------------------------------ | ---------------------------------------------------------------------- |
+| `serve`                              | serve the gateway, reloading the config on `SIGHUP`                    |
+| `check`                              | validate the config without serving or reading secrets                 |
+| `key list`                           | list the clients of `clientCredentials` with their policy and expiry   |
+| `key create <client>`                | store a key for a new client and print its token                       |
+| `key update <client>`                | change the policy or expiry of a client, keeping its key               |
+| `key rotate <client>`                | replace the key of a client and print its token                        |
+| `key revoke <client>`                | delete the key of a client                                             |
+| `key generate`                       | print a new token and its credential, storing nothing                  |
+| `top`                                | monitor the gateway and the host with its GPUs, disks and network live |
+| `usage [--by client\|model\|policy]` | print the requests and errors of the log on stdin by group             |
 
 Every command reads the config at `--config`, `$LLMHOP_CONFIG` or `/etc/llmhop/config.json`, `--help` explains each, and `--version` prints the version.
 The image runs `serve`, so the mounted config must set `"listen": {"default": {"port": 8080}}`.
@@ -300,10 +300,10 @@ services.llmhop = {
 
 `services.llmhop.runtime` decides how every backend and the gateway run:
 
-| `runtime`     | Units                                    | Downloads           | Clients reach a model through | Bundles |
-| ------------- | ---------------------------------------- | ------------------- | ----------------------------- | ------- |
-| `"native"`    | hardened system services                 | fetchers, offline servers | a unix socket or a port  | no      |
-| `"container"` | rootful Quadlet containers in user namespaces | each server itself | a published port          | yes     |
+| `runtime`     | Units                                         | Downloads                 | Clients reach a model through | Bundles |
+| ------------- | --------------------------------------------- | ------------------------- | ----------------------------- | ------- |
+| `"native"`    | hardened system services                      | fetchers, offline servers | a unix socket or a port       | no      |
+| `"container"` | rootful Quadlet containers in user namespaces | each server itself        | a published port              | yes     |
 
 Both include [quadlet-nix](https://github.com/mirkolenz/quadlet-nix) for containers, and container setups can be [bundled](#hosts-without-nix) for hosts without Nix.
 With system-manager, the host provides the configuration of podman in `/etc/containers`.

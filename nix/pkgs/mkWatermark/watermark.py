@@ -15,7 +15,7 @@ import json
 import os
 import sys
 import tempfile
-from collections.abc import Callable, Container, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Protocol, get_args
 
@@ -103,60 +103,38 @@ def sglang_config(
 def vllm_detector(profile: Profile, p_value_threshold: float) -> Detector:
     """Detector matching the generation side of vLLM's `profile`.
 
-    The class is the exported detector named after the algorithm,
-    and each of its parameters takes the config field `config_field` names.
-    A parameter without one raises instead of keeping its default,
+    The class is the exported `<algorithm>WatermarkDetector` in any casing,
+    and each of its parameters takes the config field `<algorithm>_<name>`,
+    or else the one of the same name.
+    A missing class or field raises instead of falling back to a default,
     since a detector disagreeing with generation fails silently.
     """
     import vllm.v1.watermarking
-    from pydantic import ValidationError
     from vllm.config.watermarking import WatermarkConfig
-    from vllm.v1.watermarking import WatermarkDetector
 
-    try:
-        watermark = TypeAdapter(WatermarkConfig).validate_python(
-            {**profile.config, "key": read_key(profile.key_file)}
-        )
-    except ValidationError as error:
-        messages = (
-            f"{'.'.join(map(str, details['loc'])) or 'config'}: {details['msg']}"
-            for details in error.errors(include_input=False)
-        )
-        raise ValueError(f"invalid watermark config: {', '.join(messages)}") from None
-
-    detectors = {
-        name.removesuffix("WatermarkDetector").lower(): cls
-        for name in vllm.v1.watermarking.__all__
-        if isinstance(cls := getattr(vllm.v1.watermarking, name), type)
-        and issubclass(cls, WatermarkDetector)
-        and not inspect.isabstract(cls)
+    watermark = TypeAdapter(WatermarkConfig).validate_python(
+        {**profile.config, "key_file": str(profile.key_file)}
+    )
+    exports = {
+        name.lower(): value for name, value in vars(vllm.v1.watermarking).items()
     }
-    cls = detectors.get(watermark.algorithm.replace("_", ""))
-
-    if cls is None:
-        raise ValueError(
-            f"vLLM has no detector for watermarking algorithm {watermark.algorithm!r}"
-        )
-
-    fields = {field.name for field in dataclasses.fields(watermark)}
+    algorithm = watermark.algorithm
+    cls = exports[f"{algorithm.replace('_', '')}watermarkdetector"]
     parameters = inspect.signature(cls).parameters.keys() - VLLM_DETECTION_ONLY
+    fields = vars(watermark)
     detector = cls(
         p_value_threshold=p_value_threshold,
         **{
-            name: getattr(watermark, config_field(fields, watermark.algorithm, name))
+            name: fields[
+                scoped if (scoped := f"{algorithm}_{name}") in fields else name
+            ]
             for name in parameters
         },
     )
 
-    def detect(token_ids: list[int]) -> Score:
-        result = detector.detect(token_ids)
-        return Score(
-            score=result.score,
-            p_value=result.p_value,
-            num_scored_tokens=result.num_scored_tokens,
-        )
-
-    return detect
+    return lambda token_ids: Score.model_validate(
+        detector.detect(token_ids), from_attributes=True
+    )
 
 
 def sglang_detector(profile: Profile, p_value_threshold: float) -> Detector:
@@ -184,23 +162,6 @@ def sglang_detector(profile: Profile, p_value_threshold: float) -> Detector:
         )
 
     return detect
-
-
-def config_field(fields: Container[str], algorithm: str, parameter: str) -> str:
-    """Config field feeding a detector parameter, preferring `<algorithm>_<name>`.
-
-    >>> config_field({"key", "sbw_gamma"}, "sbw", "gamma")
-    'sbw_gamma'
-    >>> config_field({"key"}, "sbw", "key")
-    'key'
-    """
-    for field in (f"{algorithm}_{parameter}", parameter):
-        if field in fields:
-            return field
-
-    raise ValueError(
-        f"no WatermarkConfig field provides {parameter!r} for {algorithm!r}"
-    )
 
 
 def vllm_tokenizer(name: str, revision: str | None) -> Tokenizer:
@@ -277,7 +238,7 @@ def create_groups(
     for name, profile in profiles.items():
         try:
             detector = engine.detector(profile, p_value_threshold)
-        except ValueError as error:
+        except Exception as error:
             error.add_note(f"in profile {name!r}")
             raise
 

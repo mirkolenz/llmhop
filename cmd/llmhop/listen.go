@@ -123,8 +123,17 @@ func bindListener(l config.Listener, passed []net.Listener) (net.Listener, error
 	}
 
 	if network == "unix" {
-		// A stale socket of a previous run would fail the bind.
-		if err := os.Remove(address); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		// A stale socket of a previous run would fail the bind. Anything
+		// else at its path is no socket to replace, so it stays.
+		if info, err := os.Lstat(address); err == nil {
+			if info.Mode()&fs.ModeSocket == 0 {
+				return nil, fmt.Errorf("%s exists and is not a socket", address)
+			}
+
+			if err := os.Remove(address); err != nil {
+				return nil, err
+			}
+		} else if !errors.Is(err, fs.ErrNotExist) {
 			return nil, err
 		}
 	}

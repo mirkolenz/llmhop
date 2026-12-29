@@ -2,6 +2,7 @@ package main
 
 import (
 	"net"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -66,4 +67,40 @@ func TestBind(t *testing.T) {
 			t.Errorf("%s: got error %v", c.name, err)
 		}
 	}
+}
+
+// A stale socket is replaced, but a file that is no socket at the path of
+// a unix listener is kept and reported, never deleted.
+func TestBindUnixSocketPath(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "api.sock")
+	if err := os.WriteFile(path, []byte("keep me"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := bindListener(config.Listener{Socket: path}, nil); err == nil || !strings.Contains(err.Error(), "not a socket") {
+		t.Errorf("regular file: got error %v", err)
+	}
+
+	if data, err := os.ReadFile(path); err != nil || string(data) != "keep me" {
+		t.Errorf("regular file after bind: %q, %v", data, err)
+	}
+
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+
+	stale, err := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	stale.SetUnlinkOnClose(false)
+	_ = stale.Close()
+
+	ln, err := bindListener(config.Listener{Socket: path}, nil)
+	if err != nil {
+		t.Fatalf("stale socket: %v", err)
+	}
+
+	t.Cleanup(func() { _ = ln.Close() })
 }

@@ -23,6 +23,8 @@
           modules = lib.singleton {
             imports = [ self.systemManagerModules.default ];
             nixpkgs.hostPlatform = system;
+            # REMOVE when https://github.com/numtide/system-manager/issues/626 is fixed
+            services.userborn.enable = false;
             services.llmhop = {
               gateway = {
                 enable = true;

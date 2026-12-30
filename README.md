@@ -458,7 +458,7 @@ Models sharing a GPU therefore need explicit budgets in their `settings`, which 
 | SGLang    | `mem-fraction-static`, a fraction of the memory free at its start, and `max-total-tokens` as a cap   |
 | llama.cpp | `fit = "off"` with `n-gpu-layers` and `ctx-size`                                                     |
 
-Evaluation rejects any port or unit claimed twice.
+Evaluation rejects any port, unit or cache directory claimed twice.
 Customize the generated units directly, as in `systemd.services.vllm-qwen3-8b.serviceConfig.MemoryHigh = "64G"` or `virtualisation.quadlet.containers.vllm-qwen3-8b.containerConfig`.
 
 Native llama.cpp and vLLM workers default to `port = null`, binding a unix socket below `socketDirectory` that only the backend's workers, the gateway and `socketClients` can reach.

@@ -172,6 +172,9 @@ let
 in
 lib.mkMerge [
   {
+    services.llmhop.claims.directory = lib.mkMerge (
+      map (w: { ${cacheDirectory w} = [ w.owner ]; }) workloads
+    );
     systemd.services = wl.renderServerUnits llmhop workloads services;
     environment.etc.${etcExecutable}.source = lib.getExe llmhop.package;
     # Every workload owns its own directory below the root, and every

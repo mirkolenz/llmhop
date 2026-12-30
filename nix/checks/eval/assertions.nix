@@ -64,6 +64,26 @@ let
         };
       };
     };
+    # Each fetcher would prune the models of the other.
+    cacheClash = {
+      needle = "directory `/data/test` is claimed by";
+      count = 1;
+      system =
+        let
+          shared = {
+            user = "llm";
+            group = "llm";
+            cache.directory = "/data";
+            models.test.model = "example/test";
+          };
+        in
+        mkSystem {
+          vllm = nativeVllm // shared;
+          llama-cpp = shared // {
+            enable = true;
+          };
+        };
+    };
     # Replicas of one name must agree on the model of the gateway.
     replicaMismatch = {
       needle = "of `test` differ";

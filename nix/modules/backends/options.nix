@@ -107,9 +107,11 @@ in
           Root of the cache directories of this backend's workloads, created
           with mode `0711`, each `<key>` the server's `HF_HOME`, created with
           mode `0700` for `user` and `group`. Only `hub/` is shared with the
-          fetcher, which writes it while the server only reads it. Point it at
-          a data disk for large models. A container keeps its cache in the
-          Podman volume of its unit instead. ${nativeOnly}
+          fetcher, which writes it while the server only reads it. Every
+          successful fetch deletes the models in `hub/` that its workload does
+          not reference, so never reuse an existing Hugging Face cache. Point
+          it at a data disk for large models. A container keeps its cache in
+          the Podman volume of its unit instead. ${nativeOnly}
         '';
       };
       modelSettings = mkOption {

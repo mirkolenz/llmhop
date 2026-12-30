@@ -153,9 +153,9 @@ in
         "services.llmhop.vllm.models.qwen3-8b"
       ];
       description = ''
-        Resources that only one owner may hold, by kind (`port`, `unit` or
-        `gpu`) and key, each listing the option paths of its owners. An
-        assertion rejects every key with more than one owner.
+        Resources that only one owner may hold, by kind (`port`, `unit`,
+        `gpu` or `directory`) and key, each listing the option paths of its
+        owners. An assertion rejects every key with more than one owner.
       '';
     };
   };

@@ -125,6 +125,7 @@ Only its `systemctl` step runs as root, and it reads no file.
 ## Claims
 
 Ports and unit names admit one owner each, but NixOS merges clashing units silently or fails opaquely, and port clashes only fail at boot.
+Two backends with the same `cache.directory`, account and key would even share a cache, where each refresh prunes the models of the other.
 So every owner adds its option path to the internal `services.llmhop.claims.<kind>.<key>`, and an assertion names all owners of a clash.
 Units derive from the attribute names of the workloads rather than their `name`, which replicas share, and the gateway groups the workloads by `name` into one model with the URL of each, so an assertion requires the replicas to agree on the rest of that model.
 A clash between the adapters of different models reaches `llmhop check` of the gateway's config.

@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.4.3](https://github.com/mirkolenz/llmhop/compare/v4.4.2...v4.4.3) (2026-12-30)
+
+### Bug Fixes
+
+* **listen:** only replace stale unix sockets ([a03df8c](https://github.com/mirkolenz/llmhop/commit/a03df8c027672feef53cf5011c90cc07b7b22da0))
+* **nix:** reject cache directories shared by workloads ([611d6ab](https://github.com/mirkolenz/llmhop/commit/611d6ab9b6b0c61c956d9fa4492814a7294d841e))
+
 ## [4.4.2](https://github.com/mirkolenz/llmhop/compare/v4.4.1...v4.4.2) (2026-12-26)
 
 ### Bug Fixes

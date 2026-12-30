@@ -123,6 +123,7 @@ Every error is JSON in the shape of OpenAI, as in `{"error": {"message": "...", 
 Under systemd socket activation, each passed socket serves the listener named by its `FileDescriptorName=`, which llmhop never rebinds and which must have the port or socket of the listener if it sets one, compared as one normalized address with an empty or unspecified host as every interface, else llmhop fails to start.
 A listener without `port` and `socket` takes the socket of its name, which must be passed, while a passed socket without a listener serves with the defaults, unless it has the address of a listener, which fails the start as a misnamed socket.
 A client of a `listener` requires its passed sockets to be unix sockets.
+A `socket` that llmhop binds itself replaces one a crashed run left behind, while one in use or any other file at its path stays and fails the start.
 A reload that would bind a listener elsewhere fails, since only a restart rebinds.
 A listener with `metrics` serves the [metrics](#metrics) without a key, so it should be a loopback port or a unix socket.
 Without any listener or passed socket, `serve` fails, while `check` does not require one.

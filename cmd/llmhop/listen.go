@@ -8,6 +8,7 @@ import (
 	"os"
 
 	"github.com/coreos/go-systemd/v22/activation"
+	"golang.org/x/sys/unix"
 
 	"github.com/mirkolenz/llmhop/internal/config"
 )
@@ -123,13 +124,31 @@ func bindListener(l config.Listener, passed []net.Listener) (net.Listener, error
 	}
 
 	if network == "unix" {
-		// A stale socket of a previous run would fail the bind.
-		if err := os.Remove(address); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if err := removeStale(address); err != nil {
 			return nil, err
 		}
 	}
 
 	return net.Listen(network, address)
+}
+
+// removeStale removes the socket at path that a crashed run left behind,
+// which refuses connections. Anything else stays and fails the bind.
+func removeStale(path string) error {
+	if info, err := os.Lstat(path); err != nil || info.Mode().Type() != fs.ModeSocket {
+		return nil
+	}
+
+	conn, err := net.Dial("unix", path)
+	if err == nil {
+		return conn.Close()
+	}
+
+	if errors.Is(err, unix.ECONNREFUSED) {
+		return os.Remove(path)
+	}
+
+	return nil
 }
 
 // sameAddress reports whether addr has the port or socket of l, where an

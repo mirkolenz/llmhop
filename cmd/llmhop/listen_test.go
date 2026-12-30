@@ -2,6 +2,7 @@ package main
 
 import (
 	"net"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -65,5 +66,46 @@ func TestBind(t *testing.T) {
 		if _, err := bind(c.listen, c.passed); err == nil || !strings.Contains(err.Error(), "listen.ssh") {
 			t.Errorf("%s: got error %v", c.name, err)
 		}
+	}
+}
+
+// Only a socket nobody listens on is replaced.
+func TestBindUnixSocket(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "api.sock")
+	l := config.Listener{Socket: path}
+
+	if err := os.WriteFile(path, []byte("keep"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := bindListener(l, nil); err == nil {
+		t.Error("regular file: bound")
+	}
+
+	if data, err := os.ReadFile(path); err != nil || string(data) != "keep" {
+		t.Errorf("regular file: got %q, %v", data, err)
+	}
+
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+
+	stale, err := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	stale.SetUnlinkOnClose(false)
+	_ = stale.Close()
+
+	live, err := bindListener(l, nil)
+	if err != nil {
+		t.Fatalf("stale socket: %v", err)
+	}
+
+	t.Cleanup(func() { _ = live.Close() })
+
+	if _, err := bindListener(l, nil); err == nil {
+		t.Error("live socket: bound")
 	}
 }
